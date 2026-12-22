@@ -23,11 +23,8 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Capacitor deps
-        run: npm ci
+        run: npm install
 
       - name: Initialize Android project
         run: |
