@@ -1,0 +1,8 @@
+{
+  "appId": "com.sankranti.kodipandemcalc",
+  "appName": "Kodi Pandem Calculator",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
