@@ -6,27 +6,35 @@
   <title>Kodi Pandem Calculator</title>
   <style>
     :root {
-      --bg: #121514;
-      --card: #1b201e;
-      --card-2: #232a27;
-      --border: #313a36;
-      --text: #f3f5f4;
-      --muted: #a6b0ab;
-      --accent: #c89d54;
-      --win: #2e8b57;
-      --loss: #b54545;
+      --bg: #111413;
+      --panel: #181c1a;
+      --panel-2: #202523;
+      --border: #2d3431;
+      --text: #f1efe9;
+      --muted: #a6aba7;
+      --accent: #b8925a;
+      --accent-ink: #121413;
+      --win: #4ea874;
+      --loss: #cf665b;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
       padding: 16px;
     }
-    .app { max-width: 680px; margin: 0 auto; }
+    .app { max-width: 560px; margin: 0 auto; }
     h1 { margin: 0 0 4px; font-size: 22px; }
-    .sub { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
+    .sub { color: var(--muted); font-size: 12px; margin-bottom: 16px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
     .stats {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -34,71 +42,95 @@
       margin-bottom: 14px;
     }
     .stat {
-      background: var(--card);
+      background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 12px;
     }
-    .stat .k { font-size: 12px; color: var(--muted); }
-    .stat .v { font-size: 20px; font-weight: 700; margin-top: 4px; }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 16px;
-      margin-bottom: 14px;
-    }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-    @media (max-width: 560px) { .grid-2 { grid-template-columns: 1fr; } }
-    .field { position: relative; margin-bottom: 12px; }
-    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .stat .k { color: var(--muted); font-size: 12px; }
+    .stat .v { font-size: 22px; font-weight: 700; margin-top: 4px; }
+    .field { margin-bottom: 12px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
     input, select {
       width: 100%;
       padding: 11px 12px;
       border-radius: 10px;
       border: 1px solid var(--border);
-      background: var(--card-2);
+      background: var(--panel-2);
       color: var(--text);
       font-size: 15px;
     }
-    select { position: relative; z-index: 2; }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .row { display: flex; gap: 10px; align-items: center; }
+    .row > * { flex: 1; }
     button {
-      border: 0;
+      padding: 11px 14px;
       border-radius: 10px;
-      padding: 12px 16px;
-      font-size: 15px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 14px;
       font-weight: 600;
       cursor: pointer;
     }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn-primary { background: var(--accent); color: #121514; }
-    .btn-ghost { background: var(--card-2); color: var(--text); border: 1px solid var(--border); }
-    .btn-win { background: var(--win); color: #fff; flex: 1; }
-    .btn-loss { background: var(--loss); color: #fff; flex: 1; }
+    button.primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border-color: var(--accent);
+    }
+    button.win { background: #1c3b2a; border-color: var(--win); color: #d8f5e4; }
+    button.loss { background: #3f1f1d; border-color: var(--loss); color: #ffd9d5; }
     .member-row {
       display: grid;
       grid-template-columns: 1.4fr 1fr auto;
       gap: 8px;
       margin-bottom: 8px;
-      align-items: center;
     }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
-    th, td { border-bottom: 1px solid var(--border); padding: 8px; text-align: left; }
-    .history-item {
+    .bout-item {
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .bout-top { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+    .badge-win { color: var(--win); }
+    .badge-loss { color: var(--loss); }
+    .breakdown { font-size: 13px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
+    .hidden { display: none; }
+    #receiptModal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.86);
+      z-index: 9999;
+      padding: 16px;
+      overflow: auto;
+    }
+    .modal-box {
+      max-width: 480px;
+      margin: 0 auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .modal-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: var(--card-2);
-      margin-bottom: 8px;
-      cursor: pointer;
+      margin-bottom: 10px;
     }
-    .badge { padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
-    .badge.WIN { background: rgba(46,139,87,.22); color: #7ce0a6; }
-    .badge.LOSS { background: rgba(181,69,69,.25); color: #f19999; }
-    .hidden { display: none; }
+    #receiptImg { width: 100%; border-radius: 10px; display: block; margin-bottom: 12px; }
+    .download-btn {
+      display: block;
+      text-align: center;
+      padding: 11px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-weight: 700;
+      text-decoration: none;
+    }
   </style>
 </head>
 <body>
@@ -106,372 +138,377 @@
     <h1>Kodi Pandem Calculator</h1>
     <div class="sub">100% Offline • Zero Ads • Zero Tracking • No Permissions</div>
 
-    <div class="field" style="max-width: 220px;">
-      <label for="filterDay">Day Filter</label>
-      <select id="filterDay" onchange="renderDashboard()">
-        <option value="ALL">All Days</option>
-        <option value="Day 1">Day 1</option>
-        <option value="Day 2">Day 2</option>
-        <option value="Day 3">Day 3</option>
-      </select>
+    <div class="card">
+      <div class="field" style="margin-bottom:0;">
+        <label for="dayFilter">Day Filter</label>
+        <select id="dayFilter" onchange="renderAll()">
+          <option value="ALL">All Days</option>
+          <option value="Day 1" selected>Day 1</option>
+          <option value="Day 2">Day 2</option>
+          <option value="Day 3">Day 3</option>
+        </select>
+      </div>
     </div>
 
     <div class="stats">
       <div class="stat"><div class="k">Total Bouts</div><div class="v" id="statTotal">0</div></div>
       <div class="stat"><div class="k">Won</div><div class="v" id="statWon">0</div></div>
-      <div class="stat"><div class="k">Lost</div><div class="v" id="statLoss">0</div></div>
+      <div class="stat"><div class="k">Lost</div><div class="v" id="statLost">0</div></div>
     </div>
 
-    <!-- SCREEN 0: DASHBOARD -->
-    <section id="screenDashboard" class="card">
-      <div class="row" style="justify-content: space-between; align-items: center; margin-bottom: 10px;">
-        <strong>Saved Pandalu</strong>
-        <button class="btn-primary" onclick="openSetup()">+ New Pandem</button>
-      </div>
-      <div id="historyList"></div>
-    </section>
+    <div id="step1" class="card">
+      <h2 style="margin:0 0 12px;font-size:17px;">1. Pandem &amp; Commission Setup</h2>
 
-    <!-- SCREEN 1: SETUP -->
-    <section id="screenSetup" class="card hidden">
-      <h3>1. Pandem & Commission Setup</h3>
-      <div class="grid-2">
-        <div class="field">
-          <label for="dayInput">Day (Optional)</label>
-          <select id="dayInput">
-            <option value="">Select Day</option>
-            <option value="Day 1">Day 1</option>
-            <option value="Day 2">Day 2</option>
-            <option value="Day 3">Day 3</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="ranguInput">Kodi Rangu (Optional)</label>
-          <input id="ranguInput" type="text" placeholder="e.g., Deega, Kaki" />
-        </div>
+      <div class="field">
+        <label for="boutDay">Day (Optional)</label>
+        <select id="boutDay">
+          <option value="">Select Day</option>
+          <option value="Day 1">Day 1</option>
+          <option value="Day 2">Day 2</option>
+          <option value="Day 3">Day 3</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="kodiRangu">Kodi Rangu (Optional)</label>
+        <input id="kodiRangu" type="text" placeholder="e.g., Deega, Kaki" />
       </div>
 
       <div class="field">
         <label for="pandemTotal">Pandem Total (Mandatory, integer only)</label>
-        <input id="pandemTotal" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="e.g., 50000" oninput="sanitizeInt(this); validateSetup();" />
+        <input id="pandemTotal" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="e.g., 50000" oninput="sanitizeInt(this);" />
       </div>
 
-      <div class="grid-2">
-        <div class="field">
-          <label for="bariMode">Bari</label>
-          <select id="bariMode" onchange="validateSetup()">
-            <option value="pct">Percentage</option>
-            <option value="flat">Flat Rate</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="bariVal">Bari Commission (Mandatory, integer only)</label>
-          <input id="bariVal" type="text" inputmode="numeric" pattern="[0-9]*" value="10" oninput="sanitizeInt(this); validateSetup();" />
-        </div>
+      <div class="field">
+        <label for="bariDeclared">Bari Declared Amount (Optional, defaults to Pandem Total)</label>
+        <input id="bariDeclared" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="e.g., 40000 (leave blank if same)" oninput="sanitizeInt(this);" />
       </div>
 
-      <div class="grid-2">
-        <div class="field">
-          <label for="kattiMode">Katti</label>
-          <select id="kattiMode" onchange="validateSetup()">
-            <option value="pct">Percentage</option>
-            <option value="flat">Flat Rate</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="kattiVal">Katti Commission (Mandatory, integer only)</label>
-          <input id="kattiVal" type="text" inputmode="numeric" pattern="[0-9]*" value="10" oninput="sanitizeInt(this); validateSetup();" />
-        </div>
+      <div class="field">
+        <label for="bariMode">Bari</label>
+        <select id="bariMode">
+          <option value="pct">Percentage</option>
+          <option value="fixed">Fixed Amount</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="bariVal">Bari Commission (Mandatory, integer only)</label>
+        <input id="bariVal" type="text" inputmode="numeric" pattern="[0-9]*" value="10" oninput="sanitizeInt(this);" />
+      </div>
+
+      <div class="field">
+        <label for="kattiMode">Katti</label>
+        <select id="kattiMode">
+          <option value="pct">Percentage</option>
+          <option value="fixed">Fixed Amount</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="kattiVal">Katti Commission (Mandatory, integer only)</label>
+        <input id="kattiVal" type="text" inputmode="numeric" pattern="[0-9]*" value="10" oninput="sanitizeInt(this);" />
       </div>
 
       <div class="row">
-        <button class="btn-ghost" onclick="showScreen('screenDashboard')">Back</button>
-        <button id="btnNextMembers" class="btn-primary" disabled onclick="openMembers()">Next</button>
+        <button type="button" onclick="resetSetup()">Clear</button>
+        <button type="button" class="primary" onclick="goStep2()">Next</button>
       </div>
-    </section>
+    </div>
 
-    <!-- SCREEN 2: PARTICIPANTS -->
-    <section id="screenMembers" class="card hidden">
-      <h3>2. Participants & Contribution</h3>
-      <div id="membersContainer"></div>
-      <div class="row" style="margin-bottom: 14px;">
-        <button class="btn-ghost" onclick="addMemberRow()">+ Add Member</button>
-        <span id="stakeSummary" class="sub" style="margin:auto 0;"></span>
+    <div id="step2" class="card hidden">
+      <h2 style="margin:0 0 12px;font-size:17px;">2. Members &amp; Stakes</h2>
+      <div id="membersList"></div>
+      <div class="row" style="margin-bottom:12px;">
+        <button type="button" onclick="addMemberRow()">+ Add Member</button>
       </div>
       <div class="row">
-        <button class="btn-ghost" onclick="showScreen('screenSetup')">Back</button>
-        <button id="btnWin" class="btn-win" disabled onclick="settleBout('WIN')">Win</button>
-        <button id="btnLoss" class="btn-loss" disabled onclick="settleBout('LOSS')">Loss</button>
+        <button type="button" onclick="showStep(1)">Back</button>
+        <button type="button" class="win" onclick="saveBout('WIN')">Settle WIN</button>
+        <button type="button" class="loss" onclick="saveBout('LOSS')">Settle LOSS</button>
       </div>
-    </section>
+    </div>
 
-    <!-- SCREEN 3: RESULT -->
-    <section id="screenResult" class="card hidden">
-      <div id="receiptCard"></div>
-      <div class="row" style="margin-top: 14px;">
-        <button class="btn-primary" onclick="exportReceiptImage()">Save / Share Screenshot</button>
-        <button class="btn-ghost" onclick="showScreen('screenDashboard')">Dashboard</button>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h2 style="margin:0;font-size:17px;">Recorded Bouts</h2>
+        <button type="button" onclick="clearAllBouts()">Reset All</button>
       </div>
-    </section>
+      <div id="boutHistory"></div>
+    </div>
+  </div>
+
+  <div id="receiptModal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong>Receipt Preview</strong>
+        <button type="button" onclick="closeReceiptModal()">Close</button>
+      </div>
+      <img id="receiptImg" alt="Bout Receipt" />
+      <a id="receiptDownloadLink" class="download-btn" download="kodi-pandem-receipt.png">Download PNG</a>
+    </div>
   </div>
 
   <script>
     const STORAGE_KEY = "kodi_pandem_bouts_v1";
+    let state = loadState();
     let draft = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {}
+    }
 
     function sanitizeInt(el) {
       el.value = el.value.replace(/[^0-9]/g, "");
     }
 
-    function loadBouts() {
-      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); }
-      catch { return []; }
+    function showStep(n) {
+      document.getElementById("step1").classList.toggle("hidden", n !== 1);
+      document.getElementById("step2").classList.toggle("hidden", n !== 2);
     }
 
-    function saveBouts(list) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-    }
-
-    function showScreen(id) {
-      ["screenDashboard", "screenSetup", "screenMembers", "screenResult"].forEach(s => {
-        document.getElementById(s).classList.toggle("hidden", s !== id);
-      });
-      if (id === "screenDashboard") renderDashboard();
-    }
-
-    function renderDashboard() {
-      const filter = document.getElementById("filterDay").value;
-      const all = loadBouts();
-      const filtered = filter === "ALL" ? all : all.filter(b => b.day === filter);
-
-      document.getElementById("statTotal").textContent = filtered.length;
-      document.getElementById("statWon").textContent = filtered.filter(b => b.status === "WIN").length;
-      document.getElementById("statLoss").textContent = filtered.filter(b => b.status === "LOSS").length;
-
-      const listEl = document.getElementById("historyList");
-      if (!filtered.length) {
-        listEl.innerHTML = `<div class="sub">No bouts recorded yet.</div>`;
-        return;
-      }
-      listEl.innerHTML = filtered.slice().reverse().map((b, idx) => `
-        <div class="history-item" onclick='viewSaved(${all.length - 1 - idx})'>
-          <div>
-            <strong>${b.day || "No Day"} • ${b.rangu || "Unnamed"}</strong>
-            <div class="sub" style="margin:0;">Pandem: ₹${b.pandemTotal.toLocaleString("en-IN")}</div>
-          </div>
-          <span class="badge ${b.status}">${b.status}</span>
-        </div>
-      `).join("");
-    }
-
-    function openSetup() {
-      draft = { members: [{ name: "", amount: "" }] };
-      document.getElementById("dayInput").value = "";
-      document.getElementById("ranguInput").value = "";
+    function resetSetup() {
+      const filterDay = document.getElementById("dayFilter").value;
+      document.getElementById("boutDay").value = filterDay !== "ALL" ? filterDay : "";
+      document.getElementById("kodiRangu").value = "";
       document.getElementById("pandemTotal").value = "";
+      document.getElementById("bariDeclared").value = "";
       document.getElementById("bariMode").value = "pct";
       document.getElementById("bariVal").value = "10";
       document.getElementById("kattiMode").value = "pct";
       document.getElementById("kattiVal").value = "10";
-      validateSetup();
-      showScreen("screenSetup");
     }
 
-    function validateSetup() {
-      const p = document.getElementById("pandemTotal").value;
-      const b = document.getElementById("bariVal").value;
-      const k = document.getElementById("kattiVal").value;
-      const valid = p !== "" && Number(p) > 0 && b !== "" && k !== "";
-      document.getElementById("btnNextMembers").disabled = !valid;
+    function addMemberRow(name = "", stake = "") {
+      const container = document.getElementById("membersList");
+      const row = document.createElement("div");
+      row.className = "member-row";
+      row.innerHTML = `
+        <input type="text" class="m-name" placeholder="Member name" value="${escapeAttr(name)}" />
+        <input type="text" class="m-stake" inputmode="numeric" placeholder="Stake" value="${escapeAttr(stake)}" oninput="sanitizeInt(this);" />
+        <button type="button" onclick="this.parentElement.remove()">X</button>
+      `;
+      container.appendChild(row);
     }
 
-    function openMembers() {
-      draft.day = document.getElementById("dayInput").value.trim();
-      draft.rangu = document.getElementById("ranguInput").value.trim();
-      draft.pandemTotal = Number(document.getElementById("pandemTotal").value);
-      draft.bariMode = document.getElementById("bariMode").value;
-      draft.bariVal = Number(document.getElementById("bariVal").value);
-      draft.kattiMode = document.getElementById("kattiMode").value;
-      draft.kattiVal = Number(document.getElementById("kattiVal").value);
-
-      renderMemberRows();
-      showScreen("screenMembers");
+    function escapeAttr(s) {
+      return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
     }
 
-    function addMemberRow(name = "", amount = "") {
-      draft.members.push({ name, amount });
-      renderMemberRows();
-    }
+    function goStep2() {
+      const pandemTotal = Number(document.getElementById("pandemTotal").value) || 0;
+      if (pandemTotal <= 0) {
+        alert("Please enter a valid Pandem Total.");
+        return;
+      }
+      const filterDay = document.getElementById("dayFilter").value;
+      const chosenDay = document.getElementById("boutDay").value || (filterDay !== "ALL" ? filterDay : "Day 1");
 
-    function removeMemberRow(i) {
-      if (draft.members.length <= 1) return;
-      draft.members.splice(i, 1);
-      renderMemberRows();
-    }
-
-    function renderMemberRows() {
-      const container = document.getElementById("membersContainer");
-      container.innerHTML = draft.members.map((m, i) => `
-        <div class="member-row">
-          <input type="text" placeholder="Name" value="${m.name}" oninput="draft.members[${i}].name=this.value; validateMembers();" />
-          <input type="text" inputmode="numeric" pattern="[0-9]*" placeholder="Amount" value="${m.amount}" oninput="sanitizeInt(this); draft.members[${i}].amount=this.value; validateMembers();" />
-          <button class="btn-ghost" onclick="removeMemberRow(${i})" ${draft.members.length === 1 ? "disabled" : ""}>✕</button>
-        </div>
-      `).join("");
-      validateMembers();
-    }
-
-    function validateMembers() {
-      const validRows = draft.members.filter(m => m.name.trim() !== "" && Number(m.amount) > 0);
-      const sum = validRows.reduce((acc, m) => acc + Number(m.amount), 0);
-      document.getElementById("stakeSummary").textContent = `Valid: ${validRows.length} • Total Stake: ₹${sum.toLocaleString("en-IN")}`;
-      const ok = validRows.length >= 1;
-      document.getElementById("btnWin").disabled = !ok;
-      document.getElementById("btnLoss").disabled = !ok;
-    }
-
-    function settleBout(status) {
-      const members = draft.members
-        .filter(m => m.name.trim() !== "" && Number(m.amount) > 0)
-        .map(m => ({ name: m.name.trim(), amount: Number(m.amount) }));
-
-      const bout = {
-        id: Date.now(),
-        day: draft.day,
-        rangu: draft.rangu,
-        pandemTotal: draft.pandemTotal,
-        bariMode: draft.bariMode,
-        bariVal: draft.bariVal,
-        kattiMode: draft.kattiMode,
-        kattiVal: draft.kattiVal,
-        members,
-        status
+      draft = {
+        id: String(Date.now()),
+        day: chosenDay,
+        rangu: document.getElementById("kodiRangu").value.trim(),
+        pandemTotal,
+        bariDeclared: Number(document.getElementById("bariDeclared").value) || 0,
+        bariMode: document.getElementById("bariMode").value,
+        bariVal: Number(document.getElementById("bariVal").value) || 0,
+        kattiMode: document.getElementById("kattiMode").value,
+        kattiVal: Number(document.getElementById("kattiVal").value) || 0
       };
 
+      const membersList = document.getElementById("membersList");
+      membersList.innerHTML = "";
+      addMemberRow("Self", String(pandemTotal));
+      showStep(2);
+    }
+
+    function computePoolBreakdown(bout) {
+      const total = Number(bout.pandemTotal) || 0;
+      const declared = Number(bout.bariDeclared) || 0;
+      const base = declared > 0 ? declared : total;
+
+      const bariCut = bout.bariMode === "pct"
+        ? Math.round((base * (Number(bout.bariVal) || 0)) / 100)
+        : (Number(bout.bariVal) || 0);
+
+      const kattiCut = bout.kattiMode === "pct"
+        ? Math.round((base * (Number(bout.kattiVal) || 0)) / 100)
+        : (Number(bout.kattiVal) || 0);
+
+      const totalDeductions = bariCut + kattiCut;
+      const prizePool = Math.max(0, total - totalDeductions);
+      return { total, declared, base, bariCut, kattiCut, totalDeductions, prizePool };
+    }
+
+    function saveBout(status) {
+      if (!draft) return;
+      const rows = Array.from(document.querySelectorAll("#membersList .member-row"));
+      const members = rows.map((r, idx) => ({
+        name: r.querySelector(".m-name").value.trim() || `Member ${idx + 1}`,
+        stake: Number(r.querySelector(".m-stake").value) || 0,
+        payout: 0
+      }));
+
+      const stakeSum = members.reduce((acc, m) => acc + m.stake, 0);
+      const calc = computePoolBreakdown(draft);
+
       if (status === "WIN") {
-        const bariCut = bout.bariMode === "pct"
-          ? Math.round((bout.pandemTotal * bout.bariVal) / 100)
-          : bout.bariVal;
-        const kattiCut = bout.kattiMode === "pct"
-          ? Math.round((bout.pandemTotal * bout.kattiVal) / 100)
-          : bout.kattiVal;
-        const prizePool = Math.max(0, bout.pandemTotal - bariCut - kattiCut);
-        const totalStake = members.reduce((a, b) => a + b.amount, 0);
-
-        let allocated = 0;
-        const rows = members.map((m, idx) => {
-          const sharePct = (m.amount / totalStake) * 100;
-          let prize = Math.round(prizePool * (m.amount / totalStake));
-          if (idx === members.length - 1) {
-            prize = Math.max(0, prizePool - allocated);
-          } else {
-            allocated += prize;
-          }
-          return {
-            name: m.name,
-            amount: m.amount,
-            sharePct: Number(sharePct.toFixed(1)),
-            prize,
-            totalHanded: m.amount + prize
-          };
-        });
-
-        bout.settlement = { bariCut, kattiCut, prizePool, rows };
+        if (stakeSum > 0) {
+          let distributed = 0;
+          members.forEach((m, i) => {
+            if (i === members.length - 1) {
+              m.payout = Math.max(0, calc.prizePool - distributed);
+            } else {
+              m.payout = Math.round((calc.prizePool * m.stake) / stakeSum);
+              distributed += m.payout;
+            }
+          });
+        } else if (members.length > 0) {
+          members[0].payout = calc.prizePool;
+        }
       }
 
-      const list = loadBouts();
-      list.push(bout);
-      saveBouts(list);
-      renderReceipt(bout);
-      showScreen("screenResult");
+      const bout = { ...draft, status, members };
+      state.unshift(bout);
+      saveState();
+      draft = null;
+      resetSetup();
+      showStep(1);
+      renderAll();
     }
 
-    function viewSaved(index) {
-      const list = loadBouts();
-      if (!list[index]) return;
-      renderReceipt(list[index]);
-      showScreen("screenResult");
+    function clearAllBouts() {
+      if (!confirm("Clear all recorded bouts?")) return;
+      state = [];
+      saveState();
+      renderAll();
     }
 
-    function renderReceipt(bout) {
-      const el = document.getElementById("receiptCard");
-      if (bout.status === "LOSS") {
-        el.innerHTML = `
-          <div style="text-align:center; padding: 24px 8px;">
-            <span class="badge LOSS" style="font-size:16px; padding:6px 14px;">LOST</span>
-            <h2 style="margin:14px 0 6px;">${bout.day || "Day"}</h2>
-            <div class="sub" style="font-size:17px; color:var(--text);">${bout.rangu || "Kodi"}</div>
-          </div>
-        `;
+    function renderAll() {
+      const filter = document.getElementById("dayFilter").value;
+      const visible = filter === "ALL" ? state : state.filter((b) => b.day === filter);
+
+      const won = visible.filter((b) => b.status === "WIN").length;
+      const lost = visible.filter((b) => b.status === "LOSS").length;
+
+      document.getElementById("statTotal").textContent = String(visible.length);
+      document.getElementById("statWon").textContent = String(won);
+      document.getElementById("statLost").textContent = String(lost);
+
+      const hist = document.getElementById("boutHistory");
+      if (visible.length === 0) {
+        hist.innerHTML = `<div class="sub">No bouts recorded for this filter.</div>`;
         return;
       }
 
-      const s = bout.settlement;
-      el.innerHTML = `
-        <div class="row" style="justify-content:space-between; align-items:center;">
-          <div>
-            <strong>${bout.day || "Day"} ${bout.rangu ? "• " + bout.rangu : ""}</strong>
-            <div class="sub" style="margin:0;">Pandem: ₹${bout.pandemTotal.toLocaleString("en-IN")} • Bari Cut: ₹${s.bariCut.toLocaleString("en-IN")} • Katti Cut: ₹${s.kattiCut.toLocaleString("en-IN")}</div>
+      hist.innerHTML = visible.map((b) => {
+        const calc = computePoolBreakdown(b);
+        const membersText = (b.members || [])
+          .map((m) => `${m.name}: stake ${m.stake} → payout ${m.payout}`)
+          .join(" | ");
+        return `
+          <div class="bout-item">
+            <div class="bout-top">
+              <span>${escapeAttr(b.day)} • ${escapeAttr(b.rangu || "No Rangu")}</span>
+              <span class="${b.status === "WIN" ? "badge-win" : "badge-loss"}">${b.status}</span>
+            </div>
+            <div class="breakdown">
+              Total: Rs. ${calc.total} | Bari Base: Rs. ${calc.base}${calc.declared > 0 ? " (Declared)" : " (Same)"}<br/>
+              Bari Cut: Rs. ${calc.bariCut} | Katti Cut: Rs. ${calc.kattiCut} | Prize Pool: Rs. ${calc.prizePool}<br/>
+              ${escapeAttr(membersText)}
+            </div>
+            <div style="margin-top:8px;">
+              <button type="button" onclick='exportReceiptImageById("${b.id}")'>Save / Share Screenshot</button>
+            </div>
           </div>
-          <span class="badge WIN">WIN</span>
-        </div>
-        <div class="sub" style="margin-top:8px; color:var(--accent);">Prize Pool: ₹${s.prizePool.toLocaleString("en-IN")}</div>
-        <table>
-          <thead>
-            <tr>
-              <th>Person</th>
-              <th>Contribution</th>
-              <th>Share %</th>
-              <th>Prize</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${s.rows.map(r => `
-              <tr>
-                <td>${r.name}</td>
-                <td>₹${r.amount.toLocaleString("en-IN")}</td>
-                <td>${r.sharePct}%</td>
-                <td><strong>₹${r.prize.toLocaleString("en-IN")}</strong></td>
-              </tr>
-            `).join("")}
-          </tbody>
-        </table>
-      `;
+        `;
+      }).join("");
     }
 
-    async function exportReceiptImage() {
-      const card = document.getElementById("receiptCard");
-      const rect = card.getBoundingClientRect();
+    function exportReceiptImageById(id) {
+      const bout = state.find((b) => b.id === id);
+      if (bout) exportReceiptImage(bout);
+    }
+
+    function closeReceiptModal() {
+      document.getElementById("receiptModal").style.display = "none";
+    }
+
+    function exportReceiptImage(bout) {
+      const calc = computePoolBreakdown(bout);
       const canvas = document.createElement("canvas");
-      canvas.width = Math.ceil(rect.width * 2);
-      canvas.height = Math.ceil(rect.height * 2);
+      canvas.width = 900;
+      canvas.height = 1120;
       const ctx = canvas.getContext("2d");
-      ctx.scale(2, 2);
-      ctx.fillStyle = "#1b201e";
-      ctx.fillRect(0, 0, rect.width, rect.height);
-      ctx.fillStyle = "#f3f5f4";
-      ctx.font = "bold 16px system-ui, sans-serif";
-      ctx.fillText("Kodi Pandem Calculator", 12, 28);
-      ctx.fillStyle = "#a6b0ab";
-      ctx.font = "13px system-ui, sans-serif";
-      ctx.fillText(card.innerText.split("\n").slice(0, 4).join(" | "), 12, 52);
 
-      canvas.toBlob(async (blob) => {
-        if (!blob) return;
-        const file = new File([blob], "kodi-pandem-result.png", { type: "image/png" });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          try { await navigator.share({ files: [file], title: "Kodi Pandem Result" }); return; }
-          catch {}
-        }
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "kodi-pandem-result.png";
-        a.click();
-        URL.revokeObjectURL(url);
-      });
+      ctx.fillStyle = "#111413";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = "#181c1a";
+      ctx.fillRect(36, 36, canvas.width - 72, canvas.height - 72);
+
+      ctx.fillStyle = "#f1efe9";
+      ctx.font = "bold 36px sans-serif";
+      ctx.fillText("Kodi Pandem Calculator", 72, 110);
+
+      ctx.fillStyle = "#a6aba7";
+      ctx.font = "24px sans-serif";
+      ctx.fillText(`Day: ${bout.day || "-"} | Rangu: ${bout.rangu || "-"} | Status: ${bout.status || "WIN"}`, 72, 158);
+
+      const rows = [
+        ["Pandem Total", `Rs. ${calc.total}`],
+        ["Bari Declared Base", `Rs. ${calc.base}${calc.declared > 0 ? " (Custom)" : " (Same as Total)"}`],
+        ["Bari Cut", `Rs. ${calc.bariCut}`],
+        ["Katti Cut", `Rs. ${calc.kattiCut}`],
+        ["Total Deductions", `Rs. ${calc.totalDeductions}`],
+        ["Prize Pool", `Rs. ${calc.prizePool}`]
+      ];
+
+      let y = 240;
+      ctx.font = "28px sans-serif";
+      for (const [label, val] of rows) {
+        ctx.fillStyle = "#cfc9be";
+        ctx.fillText(label, 72, y);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(val, 470, y);
+        y += 64;
+      }
+
+      y += 20;
+      ctx.fillStyle = "#b8925a";
+      ctx.font = "bold 30px sans-serif";
+      ctx.fillText("Member Payouts", 72, y);
+      y += 50;
+
+      ctx.font = "25px sans-serif";
+      for (const m of (bout.members || [])) {
+        const line = `${m.name || "Member"} — Stake: ${m.stake || 0} | Payout: ${m.payout ?? 0}`;
+        ctx.fillStyle = "#ece8df";
+        ctx.fillText(line.slice(0, 56), 72, y);
+        y += 46;
+        if (y > canvas.height - 90) break;
+      }
+
+      const dataUrl = canvas.toDataURL("image/png");
+      document.getElementById("receiptImg").src = dataUrl;
+      document.getElementById("receiptDownloadLink").href = dataUrl;
+      document.getElementById("receiptModal").style.display = "block";
     }
 
-    renderDashboard();
+    resetSetup();
+    renderAll();
   </script>
 </body>
 </html>
