@@ -25,7 +25,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding: 16px;
+      padding: 16px 16px 76px;
     }
     .app { max-width: 560px; margin: 0 auto; }
     .topbar {
@@ -80,7 +80,7 @@
     .summary-strip .val { font-size: 14px; font-weight: 700; margin-top: 2px; }
     .summary-strip .val.win { color: var(--win); }
     .summary-strip .val.loss { color: var(--loss); }
-    .pending-banner {
+    .cycle-banner {
       border: 1px solid var(--warn);
       background: #2a2415;
       border-radius: 12px;
@@ -172,6 +172,15 @@
     .picker-option:last-child { border-bottom: none; }
     .picker-option:hover { background: var(--panel-2); color: var(--accent); }
     .picker-empty { padding: 10px 12px; font-size: 12px; color: var(--muted); }
+    .saved-item {
+      border: 1px solid var(--warn);
+      border-left: 4px solid var(--warn);
+      background: #221f16;
+      border-radius: 12px;
+      padding: 11px 12px;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
     .bout-item {
       border: 1px solid var(--border);
       border-left: 4px solid var(--loss);
@@ -232,7 +241,7 @@
     .member-link { color: var(--accent); text-decoration: underline; cursor: pointer; font-weight: 600; }
     .pos { color: var(--win); font-weight: 700; }
     .neg { color: var(--loss); font-weight: 700; }
-    .pill-settled { color: var(--win); font-weight: 700; font-size: 12px; }
+    .delta-pill { font-size: 11px; margin-left: 4px; color: var(--warn); }
     .pill-pending { color: var(--warn); font-weight: 700; font-size: 12px; }
     #receiptImg { width: 100%; border-radius: 10px; display: block; margin-bottom: 12px; }
     .download-btn {
@@ -246,6 +255,25 @@
       text-decoration: none;
     }
     .detail-kv { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+    .undo-toast {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      width: calc(100% - 32px);
+      max-width: 520px;
+      background: #1f2623;
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      z-index: 10000;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
+    }
+    .undo-toast.open { display: flex; }
   </style>
 </head>
 <body>
@@ -262,23 +290,21 @@
       </div>
     </div>
 
-    <div id="pendingBanner" class="pending-banner hidden">
+    <div id="allDaysDoneBanner" class="cycle-banner hidden">
       <div>
-        <strong style="color:var(--warn);">Frozen / Pending Bout Saved</strong>
-        <div class="sub" id="pendingBannerText"></div>
+        <strong style="color:var(--warn);">All 3 Days Completed</strong>
+        <div class="sub">Start a new cycle to unlock Day 1–3 again (history stays in All Days).</div>
       </div>
-      <button type="button" class="warn sm" onclick="resumePendingBout()">Resume</button>
+      <button type="button" class="warn sm" onclick="startNewCycle()">New Cycle</button>
     </div>
 
     <div class="card">
-      <div class="field" style="margin-bottom:0;">
-        <label for="dayFilter">Day Filter</label>
-        <select id="dayFilter" onchange="renderAll()">
-          <option value="ALL">All Days</option>
-          <option value="Day 1" selected>Day 1</option>
-          <option value="Day 2">Day 2</option>
-          <option value="Day 3">Day 3</option>
-        </select>
+      <div class="row" style="align-items:flex-end;">
+        <div class="field" style="margin-bottom:0;flex:2;">
+          <label for="dayFilter">Day Filter</label>
+          <select id="dayFilter" onchange="renderAll()"></select>
+        </div>
+        <button type="button" class="warn sm" id="completeDayBtn" onclick="completeCurrentDay()" style="flex:0 0 auto;height:42px;">Mark Day Done</button>
       </div>
     </div>
 
@@ -299,12 +325,7 @@
 
       <div class="field">
         <label for="boutDay">Day (Optional)</label>
-        <select id="boutDay">
-          <option value="">Select Day</option>
-          <option value="Day 1">Day 1</option>
-          <option value="Day 2">Day 2</option>
-          <option value="Day 3">Day 3</option>
-        </select>
+        <select id="boutDay"></select>
       </div>
 
       <div class="field">
@@ -358,7 +379,6 @@
       <h2 style="margin:0 0 10px;font-size:17px;">2. Members &amp; Stakes</h2>
 
       <div id="step2StakeBanner" class="stake-banner"></div>
-
       <div id="membersList"></div>
 
       <div class="row" style="margin-bottom:12px;">
@@ -369,7 +389,7 @@
       <div class="row" style="margin-bottom:10px;">
         <button type="button" onclick="confirmBackToStep1()">Back</button>
         <button type="button" onclick="editStep1KeepDraft()">Edit Setup</button>
-        <button type="button" class="warn" onclick="freezePendingBout()">Save (Freeze)</button>
+        <button type="button" class="warn" onclick="freezeToSavedBouts()">Save (Freeze)</button>
       </div>
 
       <div class="row">
@@ -378,12 +398,27 @@
       </div>
     </div>
 
-    <div class="card">
+    <div id="savedBoutsCard" class="card hidden">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h2 style="margin:0;font-size:17px;color:var(--warn);">Saved Bouts (Frozen)</h2>
+        <span class="sub" id="savedBoutsCount">0</span>
+      </div>
+      <div id="savedBoutsList"></div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;">
         <h2 style="margin:0;font-size:17px;">Recorded Bouts</h2>
+        <button type="button" class="sm" onclick="copyWhatsAppSummary()">Copy WA Summary</button>
       </div>
       <div id="boutHistory"></div>
     </div>
+  </div>
+
+  <!-- Undo Toast -->
+  <div id="undoToast" class="undo-toast">
+    <span id="undoText" style="font-size:13px;">Bout deleted.</span>
+    <button type="button" class="primary sm" onclick="undoDeleteBout()">Undo</button>
   </div>
 
   <!-- Add Members Modal -->
@@ -454,9 +489,10 @@
         <button type="button" class="sm" onclick="closeModal('boutDetailModal')">Close</button>
       </div>
       <div id="detailBody"></div>
-      <div class="row" style="margin-top:14px;">
-        <button type="button" class="primary" id="detailShareBtn">Save / Share Screenshot</button>
-        <button type="button" class="loss" id="detailDeleteBtn">Delete Bout</button>
+      <div class="row" style="margin-top:12px;">
+        <button type="button" class="sm" id="detailWaBtn">Copy WA Text</button>
+        <button type="button" class="primary sm" id="detailShareBtn">Receipt PNG</button>
+        <button type="button" class="loss sm" id="detailDeleteBtn">Delete</button>
       </div>
     </div>
   </div>
@@ -474,14 +510,19 @@
   </div>
 
   <script>
+    const DAYS = ["Day 1", "Day 2", "Day 3"];
     const BOUTS_KEY = "kodi_pandem_bouts_v1";
     const MEMBERS_KEY = "kodi_pandem_members_v1";
-    const PENDING_KEY = "kodi_pandem_pending_bout_v1";
+    const SAVED_BOUTS_KEY = "kodi_pandem_saved_bouts_v1";
+    const COMPLETED_DAYS_KEY = "kodi_pandem_completed_days_v1";
 
     let bouts = loadJson(BOUTS_KEY, []);
+    let savedBouts = loadJson(SAVED_BOUTS_KEY, []);
+    let completedDays = loadJson(COMPLETED_DAYS_KEY, []);
     let savedMembers = loadJson(MEMBERS_KEY, []).filter((m) => String(m).trim().toLowerCase() !== "self");
-    let pendingBout = loadPending();
     let draft = null;
+    let lastDeleted = null;
+    let undoTimer = null;
 
     function loadJson(key, fallback) {
       try {
@@ -493,32 +534,20 @@
       }
     }
 
-    function loadPending() {
-      try {
-        const raw = localStorage.getItem(PENDING_KEY);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        return parsed && typeof parsed === "object" ? parsed : null;
-      } catch {
-        return null;
-      }
-    }
-
     function saveBouts() {
       try { localStorage.setItem(BOUTS_KEY, JSON.stringify(bouts)); } catch {}
     }
 
-    function saveMembersList() {
-      try { localStorage.setItem(MEMBERS_KEY, JSON.stringify(savedMembers)); } catch {}
+    function saveSavedBouts() {
+      try { localStorage.setItem(SAVED_BOUTS_KEY, JSON.stringify(savedBouts)); } catch {}
     }
 
-    function savePending(obj) {
-      pendingBout = obj;
-      try {
-        if (obj) localStorage.setItem(PENDING_KEY, JSON.stringify(obj));
-        else localStorage.removeItem(PENDING_KEY);
-      } catch {}
-      renderPendingBanner();
+    function saveCompletedDays() {
+      try { localStorage.setItem(COMPLETED_DAYS_KEY, JSON.stringify(completedDays)); } catch {}
+    }
+
+    function saveMembersList() {
+      try { localStorage.setItem(MEMBERS_KEY, JSON.stringify(savedMembers)); } catch {}
     }
 
     function sanitizeInt(el) {
@@ -533,12 +562,76 @@
         .replace(/"/g, "&quot;");
     }
 
+    function formatTime(ts) {
+      if (!ts) return "-";
+      const d = new Date(ts);
+      return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+
+    function formatDateTime(ts) {
+      if (!ts) return "-";
+      const d = new Date(ts);
+      return `${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+    }
+
     function openModal(id) {
       document.getElementById(id).classList.add("open");
     }
 
     function closeModal(id) {
       document.getElementById(id).classList.remove("open");
+    }
+
+    function getActiveDays() {
+      return DAYS.filter((d) => !completedDays.includes(d));
+    }
+
+    function syncDaySelectors(preferredDay = null) {
+      const active = getActiveDays();
+      const filterEl = document.getElementById("dayFilter");
+      const boutDayEl = document.getElementById("boutDay");
+      const prevFilter = preferredDay || filterEl.value;
+
+      filterEl.innerHTML =
+        `<option value="ALL">All Days</option>` +
+        active.map((d) => `<option value="${d}">${d}</option>`).join("");
+
+      if (prevFilter === "ALL" || active.includes(prevFilter)) {
+        filterEl.value = prevFilter;
+      } else {
+        filterEl.value = active[0] || "ALL";
+      }
+
+      boutDayEl.innerHTML =
+        `<option value="">Select Day</option>` +
+        active.map((d) => `<option value="${d}">${d}</option>`).join("");
+
+      const allDone = active.length === 0;
+      document.getElementById("allDaysDoneBanner").classList.toggle("hidden", !allDone);
+      const doneBtn = document.getElementById("completeDayBtn");
+      doneBtn.disabled = allDone || filterEl.value === "ALL";
+      doneBtn.textContent = filterEl.value === "ALL" ? "Select Day" : `Complete ${filterEl.value}`;
+    }
+
+    function completeCurrentDay() {
+      const day = document.getElementById("dayFilter").value;
+      if (day === "ALL" || completedDays.includes(day)) return;
+      if (!confirm(`Mark ${day} as completed? It will be locked and removed from active day selection.`)) return;
+      completedDays.push(day);
+      saveCompletedDays();
+      const remaining = getActiveDays();
+      syncDaySelectors(remaining[0] || "ALL");
+      resetSetup();
+      renderAll();
+    }
+
+    function startNewCycle() {
+      if (!confirm("Start a new cycle? Day 1–3 will unlock again while past bouts remain in All Days.")) return;
+      completedDays = [];
+      saveCompletedDays();
+      syncDaySelectors("Day 1");
+      resetSetup();
+      renderAll();
     }
 
     function registerMemberName(name) {
@@ -765,7 +858,7 @@
     }
 
     function exportBackupJson() {
-      const payload = JSON.stringify({ bouts, savedMembers, pendingBout }, null, 2);
+      const payload = JSON.stringify({ bouts, savedBouts, completedDays, savedMembers }, null, 2);
       const area = document.getElementById("backupJsonArea");
       area.value = payload;
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -779,11 +872,13 @@
       try {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed.bouts)) { bouts = parsed.bouts; saveBouts(); }
+        if (Array.isArray(parsed.savedBouts)) { savedBouts = parsed.savedBouts; saveSavedBouts(); }
+        if (Array.isArray(parsed.completedDays)) { completedDays = parsed.completedDays; saveCompletedDays(); }
         if (Array.isArray(parsed.savedMembers)) {
           savedMembers = parsed.savedMembers.filter((m) => String(m).trim().toLowerCase() !== "self");
           saveMembersList();
         }
-        if (parsed.pendingBout) savePending(parsed.pendingBout);
+        syncDaySelectors();
         renderAll();
         openAllMembersModal();
         alert("Backup restored.");
@@ -798,8 +893,9 @@
     }
 
     function resetSetup() {
+      const active = getActiveDays();
       const filterDay = document.getElementById("dayFilter").value;
-      document.getElementById("boutDay").value = filterDay !== "ALL" ? filterDay : "";
+      document.getElementById("boutDay").value = active.includes(filterDay) ? filterDay : (active[0] || "");
       document.getElementById("kodiRangu").value = "";
       document.getElementById("pandemTotal").value = "";
       document.getElementById("bariDeclared").value = "";
@@ -890,8 +986,9 @@
           alert("Please enter a valid Pandem Total.");
           return;
         }
+        const active = getActiveDays();
         const filterDay = document.getElementById("dayFilter").value;
-        const chosenDay = document.getElementById("boutDay").value || (filterDay !== "ALL" ? filterDay : "Day 1");
+        const chosenDay = document.getElementById("boutDay").value || (active.includes(filterDay) ? filterDay : (active[0] || "Day 1"));
 
         draft = {
           id: draft && draft.id ? draft.id : String(Date.now()),
@@ -920,8 +1017,7 @@
 
     function editStep1KeepDraft() {
       if (!draft) { showStep(1); return; }
-      const currentRows = collectRowsFromDom();
-      draft.members = currentRows;
+      draft.members = collectRowsFromDom();
       document.getElementById("boutDay").value = draft.day || "";
       document.getElementById("kodiRangu").value = draft.rangu || "";
       document.getElementById("pandemTotal").value = String(draft.pandemTotal || "");
@@ -936,34 +1032,64 @@
     function confirmBackToStep1() {
       if (!confirm("Are you sure? All details will be cleared.")) return;
       draft = null;
-      savePending(null);
       resetSetup();
       showStep(1);
     }
 
-    function freezePendingBout() {
+    function freezeToSavedBouts() {
       if (!draft) return;
       const rows = collectRowsFromDom();
       rows.forEach((r) => registerMemberName(r.name));
-      const frozen = { ...draft, members: rows, frozenAt: Date.now() };
-      savePending(frozen);
-      alert("Bout frozen offline. Even if the phone locks or app closes, you can resume it anytime.");
+      const frozen = { ...draft, id: draft.id || String(Date.now()), members: rows, frozenAt: Date.now() };
+      const idx = savedBouts.findIndex((s) => s.id === frozen.id);
+      if (idx >= 0) savedBouts[idx] = frozen;
+      else savedBouts.unshift(frozen);
+      saveSavedBouts();
+      draft = null;
+      resetSetup();
+      showStep(1);
+      renderSavedBouts();
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    function resumePendingBout() {
-      if (!pendingBout) return;
-      goStep2(pendingBout);
+    function resumeSavedBout(id) {
+      const target = savedBouts.find((s) => s.id === id);
+      if (!target) return;
+      savedBouts = savedBouts.filter((s) => s.id !== id);
+      saveSavedBouts();
+      renderSavedBouts();
+      goStep2(target);
     }
 
-    function renderPendingBanner() {
-      const banner = document.getElementById("pendingBanner");
-      if (!pendingBout) {
-        banner.classList.add("hidden");
+    function discardSavedBout(id, event) {
+      if (event) event.stopPropagation();
+      if (!confirm("Discard this frozen bout?")) return;
+      savedBouts = savedBouts.filter((s) => s.id !== id);
+      saveSavedBouts();
+      renderSavedBouts();
+    }
+
+    function renderSavedBouts() {
+      const card = document.getElementById("savedBoutsCard");
+      const list = document.getElementById("savedBoutsList");
+      document.getElementById("savedBoutsCount").textContent = String(savedBouts.length);
+      if (!savedBouts.length) {
+        card.classList.add("hidden");
         return;
       }
-      banner.classList.remove("hidden");
-      document.getElementById("pendingBannerText").textContent =
-        `${pendingBout.day} • ${pendingBout.rangu || "No Rangu"} • Total Rs. ${pendingBout.pandemTotal}`;
+      card.classList.remove("hidden");
+      list.innerHTML = savedBouts.map((s) => {
+        const names = (s.members || []).map((m) => `${m.name} (${m.stake})`).join(", ");
+        return `
+          <div class="saved-item" onclick="resumeSavedBout('${s.id}')">
+            <div class="bout-top">
+              <span>${escapeHtml(s.day)} • ${escapeHtml(s.rangu || "No Rangu")} • Rs. ${s.pandemTotal}</span>
+              <button type="button" class="icon-btn" title="Discard" onclick="discardSavedBout('${s.id}', event)">✕</button>
+            </div>
+            <div class="breakdown">Frozen at ${formatTime(s.frozenAt)} ${names ? "• " + escapeHtml(names) : ""}</div>
+          </div>
+        `;
+      }).join("");
     }
 
     function validateAndCollectMembers() {
@@ -985,7 +1111,7 @@
         }
         seenKeys.add(key);
         const stake = Number(r.querySelector(".m-stake").value) || 0;
-        members.push({ name: rawName, stake, payout: 0, settled: false });
+        members.push({ name: rawName, stake, basePayout: 0, payout: 0, settled: false });
       }
 
       const stakeSum = members.reduce((acc, m) => acc + m.stake, 0);
@@ -1009,32 +1135,92 @@
       if (status === "WIN") {
         let distributed = 0;
         members.forEach((m, i) => {
-          if (i === members.length - 1) {
-            m.payout = Math.max(0, calc.prizePool - distributed);
-          } else {
-            m.payout = Math.round((calc.prizePool * m.stake) / stakeSum);
-            distributed += m.payout;
-          }
+          const amt = i === members.length - 1
+            ? Math.max(0, calc.prizePool - distributed)
+            : Math.round((calc.prizePool * m.stake) / stakeSum);
+          if (i < members.length - 1) distributed += amt;
+          m.basePayout = amt;
+          m.payout = amt;
         });
       }
 
-      const bout = { ...draft, status, members };
+      const bout = { ...draft, status, members, settledAt: Date.now() };
       bouts.unshift(bout);
       saveBouts();
-      savePending(null);
+      savedBouts = savedBouts.filter((s) => s.id !== bout.id);
+      saveSavedBouts();
       draft = null;
       resetSetup();
       showStep(1);
+      renderSavedBouts();
       renderAll();
     }
 
     function deleteBout(id, event) {
       if (event) event.stopPropagation();
-      if (!confirm("Delete this bout?")) return;
-      bouts = bouts.filter((b) => b.id !== id);
+      const idx = bouts.findIndex((b) => b.id === id);
+      if (idx < 0) return;
+      const [removed] = bouts.splice(idx, 1);
       saveBouts();
       closeModal("boutDetailModal");
       renderAll();
+
+      lastDeleted = { bout: removed, index: idx };
+      document.getElementById("undoText").textContent = `Deleted ${removed.day} • ${removed.rangu || "No Rangu"}.`;
+      document.getElementById("undoToast").classList.add("open");
+      clearTimeout(undoTimer);
+      undoTimer = setTimeout(() => {
+        lastDeleted = null;
+        document.getElementById("undoToast").classList.remove("open");
+      }, 7000);
+    }
+
+    function undoDeleteBout() {
+      if (!lastDeleted) return;
+      clearTimeout(undoTimer);
+      const insertAt = Math.min(lastDeleted.index, bouts.length);
+      bouts.splice(insertAt, 0, lastDeleted.bout);
+      saveBouts();
+      lastDeleted = null;
+      document.getElementById("undoToast").classList.remove("open");
+      renderAll();
+    }
+
+    function buildBoutSummaryText(b) {
+      const calc = computePoolBreakdown(b);
+      const isWin = b.status === "WIN";
+      const lines = [
+        `*Kodi Pandem — ${b.day} (${b.status})*`,
+        `Rangu: ${b.rangu || "-"} | Time: ${formatDateTime(b.settledAt)}`,
+        `Total: Rs. ${calc.total} | Bari Base: Rs. ${calc.base}`,
+        `Bari Cut: Rs. ${calc.bariCut} | Katti Cut: Rs. ${calc.kattiCut}`,
+        `Prize Pool: Rs. ${isWin ? calc.prizePool : 0}`,
+        `Members:`,
+        ...(b.members || []).map((m) =>
+          `- ${m.name}: Stake ${m.stake} → ${isWin ? m.payout : 0}${isWin ? (m.settled ? " [Settled]" : " [Pending]") : ""}`
+        )
+      ];
+      return lines.join("\n");
+    }
+
+    function copyTextToClipboard(text, msg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => alert(msg)).catch(() => prompt("Copy summary:", text));
+      } else {
+        prompt("Copy summary:", text);
+      }
+    }
+
+    function copyWhatsAppSummary() {
+      const filter = document.getElementById("dayFilter").value;
+      const visible = filter === "ALL" ? bouts : bouts.filter((b) => b.day === filter);
+      if (!visible.length) {
+        alert("No bouts to summarize for this filter.");
+        return;
+      }
+      const header = `*${filter} Summary (${visible.length} bouts)*\n\n`;
+      const body = visible.map((b) => buildBoutSummaryText(b)).join("\n\n---\n\n");
+      copyTextToClipboard(header + body, "WhatsApp summary copied!");
     }
 
     function openBoutDetail(id) {
@@ -1044,6 +1230,7 @@
       const isWin = b.status === "WIN";
       document.getElementById("detailTitle").textContent = `${b.day} • ${b.rangu || "No Rangu"} (${b.status})`;
       document.getElementById("detailBody").innerHTML = `
+        <div class="detail-kv"><span>Settled Time</span><strong>${formatDateTime(b.settledAt)}</strong></div>
         <div class="detail-kv"><span>Pandem Total</span><strong>Rs. ${calc.total}</strong></div>
         <div class="detail-kv"><span>Bari Declared Base</span><strong>Rs. ${calc.base}${calc.declared > 0 ? " (Declared)" : " (Same)"}</strong></div>
         <div class="detail-kv"><span>Bari Cut</span><strong>Rs. ${calc.bariCut}</strong></div>
@@ -1057,6 +1244,7 @@
           </div>
         `).join("")}
       `;
+      document.getElementById("detailWaBtn").onclick = () => copyTextToClipboard(buildBoutSummaryText(b), "Bout summary copied!");
       document.getElementById("detailShareBtn").onclick = () => exportReceiptImage(b);
       document.getElementById("detailDeleteBtn").onclick = () => deleteBout(b.id);
       openModal("boutDetailModal");
@@ -1079,13 +1267,18 @@
       openModal("payoutsModal");
     }
 
+    function getBasePayout(bout, member) {
+      if (typeof member.basePayout === "number") return member.basePayout;
+      return Number(member.payout) || 0;
+    }
+
     function computeRoundedPayouts(bout, step) {
       const calc = computePoolBreakdown(bout);
       const members = bout.members || [];
-      if (!members.length || step <= 1) {
-        return members.map((m) => Number(m.payout) || 0);
-      }
-      const rounded = members.map((m) => Math.round((Number(m.payout) || 0) / step) * step);
+      const bases = members.map((m) => getBasePayout(bout, m));
+      if (!members.length || step <= 1) return bases;
+
+      const rounded = bases.map((val) => Math.round(val / step) * step);
       const diff = calc.prizePool - rounded.reduce((a, b) => a + b, 0);
       rounded[rounded.length - 1] = Math.max(0, rounded[rounded.length - 1] + diff);
       return rounded;
@@ -1097,7 +1290,10 @@
       if (!bout) return;
       const step = Number(document.getElementById("payoutRoundStep").value) || 1;
       const rounded = computeRoundedPayouts(bout, step);
-      bout.members.forEach((m, idx) => { m.payout = rounded[idx]; });
+      bout.members.forEach((m, idx) => {
+        if (typeof m.basePayout !== "number") m.basePayout = Number(m.payout) || 0;
+        m.payout = rounded[idx];
+      });
       saveBouts();
       renderPayoutsTable();
       renderAll();
@@ -1129,7 +1325,7 @@
       const preview = computeRoundedPayouts(bout, step);
       const members = bout.members || [];
 
-      const settledSum = members.reduce((sum, m, idx) => sum + (m.settled ? (Number(m.payout) || 0) : 0), 0);
+      const settledSum = members.reduce((sum, m, idx) => sum + (m.settled ? preview[idx] : 0), 0);
       const remainingCash = Math.max(0, calc.prizePool - settledSum);
 
       document.getElementById("payoutSummary").innerHTML = `
@@ -1140,21 +1336,26 @@
       document.getElementById("payoutsTableWrap").innerHTML = `
         <table>
           <thead>
-            <tr><th>Member</th><th>Saved</th><th>Rounded</th><th>Status</th></tr>
+            <tr><th>Member</th><th>Exact</th><th>Rounded (Δ)</th><th>Status</th></tr>
           </thead>
           <tbody>
-            ${members.map((m, idx) => `
-              <tr>
-                <td>${escapeHtml(m.name)}</td>
-                <td>Rs. ${m.payout || 0}</td>
-                <td class="pos">Rs. ${preview[idx]}</td>
-                <td>
-                  <button type="button" class="sm ${m.settled ? "win" : ""}" onclick="toggleMemberSettled('${bout.id}', ${idx})">
-                    ${m.settled ? "Settled" : "Not Settled"}
-                  </button>
-                </td>
-              </tr>
-            `).join("")}
+            ${members.map((m, idx) => {
+              const base = getBasePayout(bout, m);
+              const delta = preview[idx] - base;
+              const deltaLabel = delta === 0 ? "" : `<span class="delta-pill">(${delta > 0 ? "+" : ""}${delta})</span>`;
+              return `
+                <tr>
+                  <td>${escapeHtml(m.name)}</td>
+                  <td>Rs. ${base}</td>
+                  <td class="pos">Rs. ${preview[idx]}${deltaLabel}</td>
+                  <td>
+                    <button type="button" class="sm ${m.settled ? "win" : ""}" onclick="toggleMemberSettled('${bout.id}', ${idx})">
+                      ${m.settled ? "Settled" : "Not Settled"}
+                    </button>
+                  </td>
+                </tr>
+              `;
+            }).join("")}
           </tbody>
         </table>
       `;
@@ -1200,6 +1401,7 @@
             <div class="bout-top">
               <span>${escapeHtml(b.day)} • ${escapeHtml(b.rangu || "No Rangu")}</span>
               <div style="display:flex;align-items:center;gap:6px;">
+                <span class="sub">${formatTime(b.settledAt)}</span>
                 <span class="${isWin ? "badge-win" : "badge-loss"}">${b.status}</span>
                 <button type="button" class="icon-btn" title="Delete" onclick="deleteBout('${b.id}', event)">🗑</button>
               </div>
@@ -1219,7 +1421,7 @@
       const isWin = bout.status === "WIN";
       const canvas = document.createElement("canvas");
       canvas.width = 900;
-      canvas.height = 1120;
+      canvas.height = 1140;
       const ctx = canvas.getContext("2d");
 
       ctx.fillStyle = "#111413";
@@ -1233,8 +1435,8 @@
       ctx.fillText("Kodi Pandem Calculator", 72, 110);
 
       ctx.fillStyle = "#a6aba7";
-      ctx.font = "24px sans-serif";
-      ctx.fillText(`Day: ${bout.day || "-"} | Rangu: ${bout.rangu || "-"} | Status: ${bout.status || "WIN"}`, 72, 158);
+      ctx.font = "23px sans-serif";
+      ctx.fillText(`Day: ${bout.day || "-"} | Rangu: ${bout.rangu || "-"} | ${bout.status || "WIN"} | ${formatTime(bout.settledAt)}`, 72, 158);
 
       const rows = [
         ["Pandem Total", `Rs. ${calc.total}`],
@@ -1276,8 +1478,9 @@
       openModal("receiptModal");
     }
 
-    renderPendingBanner();
+    syncDaySelectors("Day 1");
     resetSetup();
+    renderSavedBouts();
     renderAll();
   </script>
 </body>
