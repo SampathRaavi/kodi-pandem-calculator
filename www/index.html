@@ -14,6 +14,7 @@
       --muted: #a6aba7;
       --accent: #b8925a;
       --accent-ink: #121413;
+      --blue: #4f8ef7;
       --win: #4ea874;
       --loss: #cf665b;
     }
@@ -26,8 +27,16 @@
       padding: 16px;
     }
     .app { max-width: 560px; margin: 0 auto; }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
     h1 { margin: 0 0 4px; font-size: 22px; }
-    .sub { color: var(--muted); font-size: 12px; margin-bottom: 16px; }
+    .sub { color: var(--muted); font-size: 12px; }
+    .top-actions { display: flex; gap: 8px; flex-shrink: 0; }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -39,16 +48,37 @@
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 10px;
-      margin-bottom: 14px;
+      margin-bottom: 10px;
     }
     .stat {
       background: var(--panel);
       border: 1px solid var(--border);
+      border-left: 4px solid var(--border);
       border-radius: 12px;
       padding: 12px;
     }
+    .stat.blue { border-left-color: var(--blue); }
+    .stat.green { border-left-color: var(--win); }
+    .stat.red { border-left-color: var(--loss); }
     .stat .k { color: var(--muted); font-size: 12px; }
     .stat .v { font-size: 22px; font-weight: 700; margin-top: 4px; }
+    .stat.green .v { color: var(--win); }
+    .stat.red .v { color: var(--loss); }
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 14px;
+      font-size: 12px;
+    }
+    .summary-strip .lbl { color: var(--muted); }
+    .summary-strip .val { font-size: 14px; font-weight: 700; margin-top: 2px; }
+    .summary-strip .val.win { color: var(--win); }
+    .summary-strip .val.loss { color: var(--loss); }
     .field { margin-bottom: 12px; }
     label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
     input, select {
@@ -63,15 +93,16 @@
     .row { display: flex; gap: 10px; align-items: center; }
     .row > * { flex: 1; }
     button {
-      padding: 11px 14px;
+      padding: 10px 12px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--panel-2);
       color: var(--text);
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 600;
       cursor: pointer;
     }
+    button.sm { padding: 7px 10px; font-size: 12px; }
     button.primary {
       background: var(--accent);
       color: var(--accent-ink);
@@ -79,25 +110,37 @@
     }
     button.win { background: #1c3b2a; border-color: var(--win); color: #d8f5e4; }
     button.loss { background: #3f1f1d; border-color: var(--loss); color: #ffd9d5; }
+    button.icon-btn {
+      padding: 6px 9px;
+      font-size: 12px;
+      background: transparent;
+      border-color: transparent;
+      color: var(--muted);
+    }
+    button.icon-btn:hover { color: var(--loss); border-color: var(--loss); }
     .member-row {
       display: grid;
-      grid-template-columns: 1.4fr 1fr auto;
+      grid-template-columns: 1.45fr 1fr auto;
       gap: 8px;
       margin-bottom: 8px;
     }
     .bout-item {
       border: 1px solid var(--border);
+      border-left: 4px solid var(--loss);
       background: var(--panel-2);
       border-radius: 12px;
       padding: 12px;
       margin-bottom: 10px;
+      cursor: pointer;
     }
-    .bout-top { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+    .bout-item.win-card { border-left-color: var(--win); }
+    .bout-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 600; }
     .badge-win { color: var(--win); }
     .badge-loss { color: var(--loss); }
+    .prize-text { color: var(--win); font-weight: 700; }
     .breakdown { font-size: 13px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
     .hidden { display: none; }
-    #receiptModal {
+    .modal-backdrop {
       display: none;
       position: fixed;
       inset: 0;
@@ -106,20 +149,38 @@
       padding: 16px;
       overflow: auto;
     }
+    .modal-backdrop.open { display: block; }
     .modal-box {
-      max-width: 480px;
+      max-width: 500px;
       margin: 0 auto;
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 14px;
+      padding: 16px;
     }
     .modal-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 10px;
+      margin-bottom: 12px;
     }
+    .chip-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .chip {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 10px;
+      font-size: 12px;
+      display: inline-flex;
+      gap: 6px;
+      align-items: center;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 9px 6px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-weight: 600; }
+    .member-link { color: var(--accent); text-decoration: underline; cursor: pointer; font-weight: 600; }
+    .pos { color: var(--win); font-weight: 700; }
+    .neg { color: var(--loss); font-weight: 700; }
     #receiptImg { width: 100%; border-radius: 10px; display: block; margin-bottom: 12px; }
     .download-btn {
       display: block;
@@ -131,12 +192,21 @@
       font-weight: 700;
       text-decoration: none;
     }
+    .detail-kv { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
   </style>
 </head>
 <body>
   <div class="app">
-    <h1>Kodi Pandem Calculator</h1>
-    <div class="sub">100% Offline • Zero Ads • Zero Tracking • No Permissions</div>
+    <div class="topbar">
+      <div>
+        <h1>Kodi Pandem Calculator</h1>
+        <div class="sub">100% Offline • Zero Ads • Zero Tracking • No Permissions</div>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="sm" onclick="openAddMembersModal()">+ Members</button>
+        <button type="button" class="sm" onclick="openAllMembersModal()">All Members</button>
+      </div>
+    </div>
 
     <div class="card">
       <div class="field" style="margin-bottom:0;">
@@ -151,9 +221,15 @@
     </div>
 
     <div class="stats">
-      <div class="stat"><div class="k">Total Bouts</div><div class="v" id="statTotal">0</div></div>
-      <div class="stat"><div class="k">Won</div><div class="v" id="statWon">0</div></div>
-      <div class="stat"><div class="k">Lost</div><div class="v" id="statLost">0</div></div>
+      <div class="stat blue"><div class="k">Total Bouts</div><div class="v" id="statTotal">0</div></div>
+      <div class="stat green"><div class="k">Won</div><div class="v" id="statWon">0</div></div>
+      <div class="stat red"><div class="k">Lost</div><div class="v" id="statLost">0</div></div>
+    </div>
+
+    <div class="summary-strip">
+      <div><div class="lbl">Day Pandem Total</div><div class="val" id="sumTotal">Rs. 0</div></div>
+      <div><div class="lbl">Prize Won</div><div class="val win" id="sumPrize">Rs. 0</div></div>
+      <div><div class="lbl">Losses</div><div class="val loss" id="sumLoss">Rs. 0</div></div>
     </div>
 
     <div id="step1" class="card">
@@ -218,6 +294,7 @@
 
     <div id="step2" class="card hidden">
       <h2 style="margin:0 0 12px;font-size:17px;">2. Members &amp; Stakes</h2>
+      <datalist id="savedMembersList"></datalist>
       <div id="membersList"></div>
       <div class="row" style="margin-bottom:12px;">
         <button type="button" onclick="addMemberRow()">+ Add Member</button>
@@ -232,17 +309,59 @@
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <h2 style="margin:0;font-size:17px;">Recorded Bouts</h2>
-        <button type="button" onclick="clearAllBouts()">Reset All</button>
       </div>
       <div id="boutHistory"></div>
     </div>
   </div>
 
-  <div id="receiptModal">
+  <!-- Add Members Modal -->
+  <div id="addMembersModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong>Add Members</strong>
+        <button type="button" class="sm" onclick="closeModal('addMembersModal')">Close</button>
+      </div>
+      <div class="row" style="margin-bottom:8px;">
+        <input id="quickMemberInput" type="text" placeholder="Enter member name" onkeydown="if(event.key==='Enter')addSavedMember();" />
+        <button type="button" class="primary" onclick="addSavedMember()">Add</button>
+      </div>
+      <div class="sub">Saved names appear in Screen 2 searchable dropdown. Custom names typed in Screen 2 are also auto-saved.</div>
+      <div id="savedMemberChips" class="chip-list"></div>
+    </div>
+  </div>
+
+  <!-- All Members Ledger Modal -->
+  <div id="allMembersModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong>All Members Ledger</strong>
+        <button type="button" class="sm" onclick="closeModal('allMembersModal')">Close</button>
+      </div>
+      <div id="memberLedgerBody"></div>
+    </div>
+  </div>
+
+  <!-- Bout Detail Modal -->
+  <div id="boutDetailModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong id="detailTitle">Bout Details</strong>
+        <button type="button" class="sm" onclick="closeModal('boutDetailModal')">Close</button>
+      </div>
+      <div id="detailBody"></div>
+      <div class="row" style="margin-top:14px;">
+        <button type="button" class="primary" id="detailShareBtn">Save / Share Screenshot</button>
+        <button type="button" class="loss" id="detailDeleteBtn">Delete Bout</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Receipt Modal -->
+  <div id="receiptModal" class="modal-backdrop">
     <div class="modal-box">
       <div class="modal-head">
         <strong>Receipt Preview</strong>
-        <button type="button" onclick="closeReceiptModal()">Close</button>
+        <button type="button" class="sm" onclick="closeModal('receiptModal')">Close</button>
       </div>
       <img id="receiptImg" alt="Bout Receipt" />
       <a id="receiptDownloadLink" class="download-btn" download="kodi-pandem-receipt.png">Download PNG</a>
@@ -250,28 +369,200 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "kodi_pandem_bouts_v1";
-    let state = loadState();
+    const BOUTS_KEY = "kodi_pandem_bouts_v1";
+    const MEMBERS_KEY = "kodi_pandem_members_v1";
+
+    let bouts = loadJson(BOUTS_KEY, []);
+    let savedMembers = loadJson(MEMBERS_KEY, ["Self"]);
     let draft = null;
 
-    function loadState() {
+    function loadJson(key, fallback) {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        const parsed = raw ? JSON.parse(raw) : [];
-        return Array.isArray(parsed) ? parsed : [];
+        const raw = localStorage.getItem(key);
+        const parsed = raw ? JSON.parse(raw) : fallback;
+        return Array.isArray(parsed) ? parsed : fallback;
       } catch {
-        return [];
+        return fallback;
       }
     }
 
-    function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch {}
+    function saveBouts() {
+      try { localStorage.setItem(BOUTS_KEY, JSON.stringify(bouts)); } catch {}
+    }
+
+    function saveMembersList() {
+      try { localStorage.setItem(MEMBERS_KEY, JSON.stringify(savedMembers)); } catch {}
     }
 
     function sanitizeInt(el) {
       el.value = el.value.replace(/[^0-9]/g, "");
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.add("open");
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
+    }
+
+    function registerMemberName(name) {
+      const clean = (name || "").trim();
+      if (!clean) return;
+      const exists = savedMembers.some((m) => m.toLowerCase() === clean.toLowerCase());
+      if (!exists) {
+        savedMembers.push(clean);
+        saveMembersList();
+        refreshMemberDatalist();
+      }
+    }
+
+    function refreshMemberDatalist() {
+      const dl = document.getElementById("savedMembersList");
+      dl.innerHTML = savedMembers.map((m) => `<option value="${escapeHtml(m)}"></option>`).join("");
+    }
+
+    function openAddMembersModal() {
+      renderSavedMemberChips();
+      openModal("addMembersModal");
+      document.getElementById("quickMemberInput").focus();
+    }
+
+    function addSavedMember() {
+      const input = document.getElementById("quickMemberInput");
+      const name = input.value.trim();
+      if (!name) return;
+      registerMemberName(name);
+      input.value = "";
+      renderSavedMemberChips();
+    }
+
+    function removeSavedMember(name) {
+      savedMembers = savedMembers.filter((m) => m !== name);
+      saveMembersList();
+      refreshMemberDatalist();
+      renderSavedMemberChips();
+    }
+
+    function renderSavedMemberChips() {
+      const wrap = document.getElementById("savedMemberChips");
+      if (!savedMembers.length) {
+        wrap.innerHTML = `<div class="sub">No saved members yet.</div>`;
+        return;
+      }
+      wrap.innerHTML = savedMembers.map((m) => `
+        <span class="chip">
+          <span>${escapeHtml(m)}</span>
+          <button type="button" class="icon-btn" onclick="removeSavedMember('${escapeHtml(m)}')">x</button>
+        </span>
+      `).join("");
+    }
+
+    function computeMemberLedger() {
+      const map = new Map();
+      savedMembers.forEach((name) => {
+        const key = name.toLowerCase();
+        map.set(key, { name, invested: 0, won: 0, lost: 0, net: 0 });
+      });
+
+      bouts.forEach((b) => {
+        (b.members || []).forEach((m) => {
+          const name = (m.name || "Member").trim();
+          const key = name.toLowerCase();
+          if (!map.has(key)) {
+            map.set(key, { name, invested: 0, won: 0, lost: 0, net: 0 });
+          }
+          const entry = map.get(key);
+          const stake = Number(m.stake) || 0;
+          const payout = Number(m.payout) || 0;
+          entry.invested += stake;
+          if (b.status === "WIN") {
+            entry.won += payout;
+            entry.net += (payout - stake);
+          } else {
+            entry.lost += stake;
+            entry.net -= stake;
+          }
+        });
+      });
+
+      return Array.from(map.values()).sort((a, b) => b.net - a.net);
+    }
+
+    function openAllMembersModal() {
+      const rows = computeMemberLedger();
+      const body = document.getElementById("memberLedgerBody");
+      if (!rows.length) {
+        body.innerHTML = `<div class="sub">No members recorded yet.</div>`;
+      } else {
+        body.innerHTML = `
+          <table>
+            <thead>
+              <tr>
+                <th>Member</th>
+                <th>Invested</th>
+                <th>Won</th>
+                <th>Loss</th>
+                <th>Net</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map((r) => {
+                const sign = r.net > 0 ? "+" : "";
+                const cls = r.net >= 0 ? "pos" : "neg";
+                return `
+                  <tr>
+                    <td><span class="member-link" onclick="showMemberDetail('${escapeHtml(r.name)}')">${escapeHtml(r.name)}</span></td>
+                    <td>Rs. ${r.invested}</td>
+                    <td>Rs. ${r.won}</td>
+                    <td>Rs. ${r.lost}</td>
+                    <td class="${cls}">${sign}Rs. ${r.net}</td>
+                  </tr>
+                `;
+              }).join("")}
+            </tbody>
+          </table>
+        `;
+      }
+      openModal("allMembersModal");
+    }
+
+    function showMemberDetail(memberName) {
+      const target = memberName.toLowerCase();
+      let invested = 0, won = 0, lost = 0, count = 0;
+      bouts.forEach((b) => {
+        (b.members || []).forEach((m) => {
+          if ((m.name || "").trim().toLowerCase() === target) {
+            count += 1;
+            const stake = Number(m.stake) || 0;
+            const payout = Number(m.payout) || 0;
+            invested += stake;
+            if (b.status === "WIN") won += payout;
+            else lost += stake;
+          }
+        });
+      });
+      const net = won - invested;
+      const sign = net > 0 ? "+" : "";
+      document.getElementById("memberLedgerBody").innerHTML = `
+        <div style="margin-bottom:10px;">
+          <button type="button" class="sm" onclick="openAllMembersModal()">Back to All Members</button>
+        </div>
+        <h3 style="margin:0 0 10px;">${escapeHtml(memberName)}</h3>
+        <div class="detail-kv"><span>Bouts Participated</span><strong>${count}</strong></div>
+        <div class="detail-kv"><span>Total Invested</span><strong>Rs. ${invested}</strong></div>
+        <div class="detail-kv"><span>Total Prize / Payout Won</span><strong class="pos">Rs. ${won}</strong></div>
+        <div class="detail-kv"><span>Total Loss</span><strong class="neg">Rs. ${lost}</strong></div>
+        <div class="detail-kv"><span>Net Profit / Loss</span><strong class="${net >= 0 ? "pos" : "neg"}">${sign}Rs. ${net}</strong></div>
+      `;
     }
 
     function showStep(n) {
@@ -296,15 +587,11 @@
       const row = document.createElement("div");
       row.className = "member-row";
       row.innerHTML = `
-        <input type="text" class="m-name" placeholder="Member name" value="${escapeAttr(name)}" />
-        <input type="text" class="m-stake" inputmode="numeric" placeholder="Stake" value="${escapeAttr(stake)}" oninput="sanitizeInt(this);" />
+        <input type="text" class="m-name" list="savedMembersList" placeholder="Search or type member" value="${escapeHtml(name)}" />
+        <input type="text" class="m-stake" inputmode="numeric" placeholder="Stake" value="${escapeHtml(stake)}" oninput="sanitizeInt(this);" />
         <button type="button" onclick="this.parentElement.remove()">X</button>
       `;
       container.appendChild(row);
-    }
-
-    function escapeAttr(s) {
-      return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
     }
 
     function goStep2() {
@@ -330,6 +617,7 @@
 
       const membersList = document.getElementById("membersList");
       membersList.innerHTML = "";
+      refreshMemberDatalist();
       addMemberRow("Self", String(pandemTotal));
       showStep(2);
     }
@@ -355,11 +643,15 @@
     function saveBout(status) {
       if (!draft) return;
       const rows = Array.from(document.querySelectorAll("#membersList .member-row"));
-      const members = rows.map((r, idx) => ({
-        name: r.querySelector(".m-name").value.trim() || `Member ${idx + 1}`,
-        stake: Number(r.querySelector(".m-stake").value) || 0,
-        payout: 0
-      }));
+      const members = rows.map((r, idx) => {
+        const rawName = r.querySelector(".m-name").value.trim() || `Member ${idx + 1}`;
+        registerMemberName(rawName);
+        return {
+          name: rawName,
+          stake: Number(r.querySelector(".m-stake").value) || 0,
+          payout: 0
+        };
+      });
 
       const stakeSum = members.reduce((acc, m) => acc + m.stake, 0);
       const calc = computePoolBreakdown(draft);
@@ -381,69 +673,99 @@
       }
 
       const bout = { ...draft, status, members };
-      state.unshift(bout);
-      saveState();
+      bouts.unshift(bout);
+      saveBouts();
       draft = null;
       resetSetup();
       showStep(1);
       renderAll();
     }
 
-    function clearAllBouts() {
-      if (!confirm("Clear all recorded bouts?")) return;
-      state = [];
-      saveState();
+    function deleteBout(id, event) {
+      if (event) event.stopPropagation();
+      if (!confirm("Delete this bout?")) return;
+      bouts = bouts.filter((b) => b.id !== id);
+      saveBouts();
+      closeModal("boutDetailModal");
       renderAll();
+    }
+
+    function openBoutDetail(id) {
+      const b = bouts.find((x) => x.id === id);
+      if (!b) return;
+      const calc = computePoolBreakdown(b);
+      document.getElementById("detailTitle").textContent = `${b.day} • ${b.rangu || "No Rangu"} (${b.status})`;
+      document.getElementById("detailBody").innerHTML = `
+        <div class="detail-kv"><span>Pandem Total</span><strong>Rs. ${calc.total}</strong></div>
+        <div class="detail-kv"><span>Bari Declared Base</span><strong>Rs. ${calc.base}${calc.declared > 0 ? " (Declared)" : " (Same)"}</strong></div>
+        <div class="detail-kv"><span>Bari Cut</span><strong>Rs. ${calc.bariCut}</strong></div>
+        <div class="detail-kv"><span>Katti Cut</span><strong>Rs. ${calc.kattiCut}</strong></div>
+        <div class="detail-kv"><span>Prize Pool</span><strong class="pos">Rs. ${calc.prizePool}</strong></div>
+        <div style="margin-top:10px;font-size:13px;color:var(--muted);">Members</div>
+        ${(b.members || []).map((m) => `
+          <div class="detail-kv">
+            <span>${escapeHtml(m.name)} (Stake: Rs. ${m.stake})</span>
+            <strong class="${b.status === "WIN" ? "pos" : "neg"}">${b.status === "WIN" ? "Rs. " + m.payout : "-Rs. " + m.stake}</strong>
+          </div>
+        `).join("")}
+      `;
+      document.getElementById("detailShareBtn").onclick = () => exportReceiptImage(b);
+      document.getElementById("detailDeleteBtn").onclick = () => deleteBout(b.id);
+      openModal("boutDetailModal");
     }
 
     function renderAll() {
       const filter = document.getElementById("dayFilter").value;
-      const visible = filter === "ALL" ? state : state.filter((b) => b.day === filter);
+      const visible = filter === "ALL" ? bouts : bouts.filter((b) => b.day === filter);
 
       const won = visible.filter((b) => b.status === "WIN").length;
       const lost = visible.filter((b) => b.status === "LOSS").length;
+
+      let dayTotal = 0, prizeWon = 0, losses = 0;
+      visible.forEach((b) => {
+        const calc = computePoolBreakdown(b);
+        dayTotal += calc.total;
+        if (b.status === "WIN") prizeWon += calc.prizePool;
+        else losses += calc.total;
+      });
 
       document.getElementById("statTotal").textContent = String(visible.length);
       document.getElementById("statWon").textContent = String(won);
       document.getElementById("statLost").textContent = String(lost);
 
+      document.getElementById("sumTotal").textContent = `Rs. ${dayTotal}`;
+      document.getElementById("sumPrize").textContent = `Rs. ${prizeWon}`;
+      document.getElementById("sumLoss").textContent = `Rs. ${losses}`;
+
       const hist = document.getElementById("boutHistory");
-      if (visible.length === 0) {
+      if (!visible.length) {
         hist.innerHTML = `<div class="sub">No bouts recorded for this filter.</div>`;
         return;
       }
 
       hist.innerHTML = visible.map((b) => {
         const calc = computePoolBreakdown(b);
+        const isWin = b.status === "WIN";
         const membersText = (b.members || [])
-          .map((m) => `${m.name}: stake ${m.stake} → payout ${m.payout}`)
+          .map((m) => `${m.name}: ${m.stake} → ${isWin ? m.payout : 0}`)
           .join(" | ");
         return `
-          <div class="bout-item">
+          <div class="bout-item ${isWin ? "win-card" : ""}" onclick="openBoutDetail('${b.id}')">
             <div class="bout-top">
-              <span>${escapeAttr(b.day)} • ${escapeAttr(b.rangu || "No Rangu")}</span>
-              <span class="${b.status === "WIN" ? "badge-win" : "badge-loss"}">${b.status}</span>
+              <span>${escapeHtml(b.day)} • ${escapeHtml(b.rangu || "No Rangu")}</span>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span class="${isWin ? "badge-win" : "badge-loss"}">${b.status}</span>
+                <button type="button" class="icon-btn" title="Delete" onclick="deleteBout('${b.id}', event)">🗑</button>
+              </div>
             </div>
             <div class="breakdown">
-              Total: Rs. ${calc.total} | Bari Base: Rs. ${calc.base}${calc.declared > 0 ? " (Declared)" : " (Same)"}<br/>
-              Bari Cut: Rs. ${calc.bariCut} | Katti Cut: Rs. ${calc.kattiCut} | Prize Pool: Rs. ${calc.prizePool}<br/>
-              ${escapeAttr(membersText)}
-            </div>
-            <div style="margin-top:8px;">
-              <button type="button" onclick='exportReceiptImageById("${b.id}")'>Save / Share Screenshot</button>
+              Total: Rs. ${calc.total} | Bari Base: Rs. ${calc.base} |
+              Prize Pool: <span class="${isWin ? "prize-text" : "badge-loss"}">Rs. ${isWin ? calc.prizePool : 0}</span><br/>
+              ${escapeHtml(membersText)}
             </div>
           </div>
         `;
       }).join("");
-    }
-
-    function exportReceiptImageById(id) {
-      const bout = state.find((b) => b.id === id);
-      if (bout) exportReceiptImage(bout);
-    }
-
-    function closeReceiptModal() {
-      document.getElementById("receiptModal").style.display = "none";
     }
 
     function exportReceiptImage(bout) {
@@ -473,7 +795,7 @@
         ["Bari Cut", `Rs. ${calc.bariCut}`],
         ["Katti Cut", `Rs. ${calc.kattiCut}`],
         ["Total Deductions", `Rs. ${calc.totalDeductions}`],
-        ["Prize Pool", `Rs. ${calc.prizePool}`]
+        ["Prize Pool", `Rs. ${bout.status === "WIN" ? calc.prizePool : 0}`]
       ];
 
       let y = 240;
@@ -481,7 +803,7 @@
       for (const [label, val] of rows) {
         ctx.fillStyle = "#cfc9be";
         ctx.fillText(label, 72, y);
-        ctx.fillStyle = "#ffffff";
+        ctx.fillStyle = label === "Prize Pool" && bout.status === "WIN" ? "#4ea874" : "#ffffff";
         ctx.fillText(val, 470, y);
         y += 64;
       }
@@ -494,7 +816,7 @@
 
       ctx.font = "25px sans-serif";
       for (const m of (bout.members || [])) {
-        const line = `${m.name || "Member"} — Stake: ${m.stake || 0} | Payout: ${m.payout ?? 0}`;
+        const line = `${m.name || "Member"} — Stake: ${m.stake || 0} | Payout: ${bout.status === "WIN" ? (m.payout ?? 0) : 0}`;
         ctx.fillStyle = "#ece8df";
         ctx.fillText(line.slice(0, 56), 72, y);
         y += 46;
@@ -504,9 +826,10 @@
       const dataUrl = canvas.toDataURL("image/png");
       document.getElementById("receiptImg").src = dataUrl;
       document.getElementById("receiptDownloadLink").href = dataUrl;
-      document.getElementById("receiptModal").style.display = "block";
+      openModal("receiptModal");
     }
 
+    refreshMemberDatalist();
     resetSetup();
     renderAll();
   </script>
