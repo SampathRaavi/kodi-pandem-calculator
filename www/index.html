@@ -120,10 +120,36 @@
     button.icon-btn:hover { color: var(--loss); border-color: var(--loss); }
     .member-row {
       display: grid;
-      grid-template-columns: 1.45fr 1fr auto;
+      grid-template-columns: 1.5fr 1fr auto;
       gap: 8px;
-      margin-bottom: 8px;
+      margin-bottom: 10px;
+      align-items: start;
     }
+    .picker-wrap { position: relative; }
+    .picker-menu {
+      display: none;
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 4px);
+      background: #141816;
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      max-height: 180px;
+      overflow-y: auto;
+      z-index: 40;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+    }
+    .picker-menu.open { display: block; }
+    .picker-option {
+      padding: 10px 12px;
+      font-size: 14px;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border);
+    }
+    .picker-option:last-child { border-bottom: none; }
+    .picker-option:hover { background: var(--panel-2); color: var(--accent); }
+    .picker-empty { padding: 10px 12px; font-size: 12px; color: var(--muted); }
     .bout-item {
       border: 1px solid var(--border);
       border-left: 4px solid var(--loss);
@@ -139,6 +165,9 @@
     .badge-loss { color: var(--loss); }
     .prize-text { color: var(--win); font-weight: 700; }
     .breakdown { font-size: 13px; color: var(--muted); margin-top: 8px; line-height: 1.5; }
+    .members-line { margin-top: 6px; font-size: 13px; line-height: 1.5; font-weight: 600; }
+    .members-line.win { color: var(--win); }
+    .members-line.loss { color: var(--loss); }
     .hidden { display: none; }
     .modal-backdrop {
       display: none;
@@ -294,7 +323,6 @@
 
     <div id="step2" class="card hidden">
       <h2 style="margin:0 0 12px;font-size:17px;">2. Members &amp; Stakes</h2>
-      <datalist id="savedMembersList"></datalist>
       <div id="membersList"></div>
       <div class="row" style="margin-bottom:12px;">
         <button type="button" onclick="addMemberRow()">+ Add Member</button>
@@ -373,7 +401,7 @@
     const MEMBERS_KEY = "kodi_pandem_members_v1";
 
     let bouts = loadJson(BOUTS_KEY, []);
-    let savedMembers = loadJson(MEMBERS_KEY, ["Self"]);
+    let savedMembers = loadJson(MEMBERS_KEY, []).filter((m) => String(m).trim().toLowerCase() !== "self");
     let draft = null;
 
     function loadJson(key, fallback) {
@@ -416,18 +444,13 @@
 
     function registerMemberName(name) {
       const clean = (name || "").trim();
-      if (!clean) return;
+      if (!clean || clean.toLowerCase() === "self") return;
       const exists = savedMembers.some((m) => m.toLowerCase() === clean.toLowerCase());
       if (!exists) {
         savedMembers.push(clean);
         saveMembersList();
-        refreshMemberDatalist();
+        refreshAllPickerMenus();
       }
-    }
-
-    function refreshMemberDatalist() {
-      const dl = document.getElementById("savedMembersList");
-      dl.innerHTML = savedMembers.map((m) => `<option value="${escapeHtml(m)}"></option>`).join("");
     }
 
     function openAddMembersModal() {
@@ -448,7 +471,7 @@
     function removeSavedMember(name) {
       savedMembers = savedMembers.filter((m) => m !== name);
       saveMembersList();
-      refreshMemberDatalist();
+      refreshAllPickerMenus();
       renderSavedMemberChips();
     }
 
@@ -466,35 +489,88 @@
       `).join("");
     }
 
+    function getPickedNamesExcept(targetInput) {
+      const picked = new Set();
+      document.querySelectorAll("#membersList .m-name").forEach((inp) => {
+        if (inp === targetInput) return;
+        const val = inp.value.trim().toLowerCase();
+        if (val) picked.add(val);
+      });
+      return picked;
+    }
+
+    function renderPickerMenu(input) {
+      const menu = input.parentElement.querySelector(".picker-menu");
+      const query = input.value.trim().toLowerCase();
+      const picked = getPickedNamesExcept(input);
+
+      const candidates = savedMembers.filter((name) => {
+        const low = name.toLowerCase();
+        if (picked.has(low)) return false;
+        return !query || low.includes(query);
+      });
+
+      if (!candidates.length) {
+        menu.innerHTML = `<div class="picker-empty">${savedMembers.length ? "No remaining matches (type a new name)" : "No saved members (type a name)"}</div>`;
+      } else {
+        menu.innerHTML = candidates.map((name) =>
+          `<div class="picker-option" data-name="${escapeHtml(name)}">${escapeHtml(name)}</div>`
+        ).join("");
+        menu.querySelectorAll(".picker-option").forEach((opt) => {
+          opt.addEventListener("mousedown", (e) => {
+            e.preventDefault();
+            input.value = opt.dataset.name;
+            menu.classList.remove("open");
+            refreshAllPickerMenus();
+          });
+        });
+      }
+      menu.classList.add("open");
+    }
+
+    function refreshAllPickerMenus() {
+      document.querySelectorAll("#membersList .m-name").forEach((inp) => {
+        const menu = inp.parentElement.querySelector(".picker-menu");
+        if (menu && menu.classList.contains("open")) {
+          renderPickerMenu(inp);
+        }
+      });
+    }
+
     function computeMemberLedger() {
       const map = new Map();
       savedMembers.forEach((name) => {
         const key = name.toLowerCase();
-        map.set(key, { name, invested: 0, won: 0, lost: 0, net: 0 });
+        map.set(key, { name, invested: 0, won: 0, deductions: 0, lost: 0 });
       });
 
       bouts.forEach((b) => {
-        (b.members || []).forEach((m) => {
+        const calc = computePoolBreakdown(b);
+        const members = (b.members || []).filter((m) => String(m.name || "").trim().toLowerCase() !== "self");
+        const totalStake = members.reduce((sum, m) => sum + (Number(m.stake) || 0), 0);
+
+        members.forEach((m) => {
           const name = (m.name || "Member").trim();
           const key = name.toLowerCase();
           if (!map.has(key)) {
-            map.set(key, { name, invested: 0, won: 0, lost: 0, net: 0 });
+            map.set(key, { name, invested: 0, won: 0, deductions: 0, lost: 0 });
           }
           const entry = map.get(key);
           const stake = Number(m.stake) || 0;
           const payout = Number(m.payout) || 0;
           entry.invested += stake;
+
           if (b.status === "WIN") {
             entry.won += payout;
-            entry.net += (payout - stake);
+            const share = totalStake > 0 ? stake / totalStake : 1 / Math.max(1, members.length);
+            entry.deductions += Math.round(calc.totalDeductions * share);
           } else {
             entry.lost += stake;
-            entry.net -= stake;
           }
         });
       });
 
-      return Array.from(map.values()).sort((a, b) => b.net - a.net);
+      return Array.from(map.values()).sort((a, b) => b.won - a.won);
     }
 
     function openAllMembersModal() {
@@ -510,24 +586,20 @@
                 <th>Member</th>
                 <th>Invested</th>
                 <th>Won</th>
-                <th>Loss</th>
-                <th>Net</th>
+                <th>Deductions</th>
+                <th>Total Loss</th>
               </tr>
             </thead>
             <tbody>
-              ${rows.map((r) => {
-                const sign = r.net > 0 ? "+" : "";
-                const cls = r.net >= 0 ? "pos" : "neg";
-                return `
-                  <tr>
-                    <td><span class="member-link" onclick="showMemberDetail('${escapeHtml(r.name)}')">${escapeHtml(r.name)}</span></td>
-                    <td>Rs. ${r.invested}</td>
-                    <td>Rs. ${r.won}</td>
-                    <td>Rs. ${r.lost}</td>
-                    <td class="${cls}">${sign}Rs. ${r.net}</td>
-                  </tr>
-                `;
-              }).join("")}
+              ${rows.map((r) => `
+                <tr>
+                  <td><span class="member-link" onclick="showMemberDetail('${escapeHtml(r.name)}')">${escapeHtml(r.name)}</span></td>
+                  <td>Rs. ${r.invested}</td>
+                  <td class="pos">Rs. ${r.won}</td>
+                  <td>Rs. ${r.deductions}</td>
+                  <td class="neg">Rs. ${r.lost}</td>
+                </tr>
+              `).join("")}
             </tbody>
           </table>
         `;
@@ -537,21 +609,31 @@
 
     function showMemberDetail(memberName) {
       const target = memberName.toLowerCase();
-      let invested = 0, won = 0, lost = 0, count = 0;
+      let invested = 0, won = 0, deductions = 0, lost = 0, count = 0;
+
       bouts.forEach((b) => {
-        (b.members || []).forEach((m) => {
+        const calc = computePoolBreakdown(b);
+        const members = (b.members || []).filter((m) => String(m.name || "").trim().toLowerCase() !== "self");
+        const totalStake = members.reduce((sum, m) => sum + (Number(m.stake) || 0), 0);
+
+        members.forEach((m) => {
           if ((m.name || "").trim().toLowerCase() === target) {
             count += 1;
             const stake = Number(m.stake) || 0;
             const payout = Number(m.payout) || 0;
             invested += stake;
-            if (b.status === "WIN") won += payout;
-            else lost += stake;
+
+            if (b.status === "WIN") {
+              won += payout;
+              const share = totalStake > 0 ? stake / totalStake : 1 / Math.max(1, members.length);
+              deductions += Math.round(calc.totalDeductions * share);
+            } else {
+              lost += stake;
+            }
           }
         });
       });
-      const net = won - invested;
-      const sign = net > 0 ? "+" : "";
+
       document.getElementById("memberLedgerBody").innerHTML = `
         <div style="margin-bottom:10px;">
           <button type="button" class="sm" onclick="openAllMembersModal()">Back to All Members</button>
@@ -560,8 +642,8 @@
         <div class="detail-kv"><span>Bouts Participated</span><strong>${count}</strong></div>
         <div class="detail-kv"><span>Total Invested</span><strong>Rs. ${invested}</strong></div>
         <div class="detail-kv"><span>Total Prize / Payout Won</span><strong class="pos">Rs. ${won}</strong></div>
+        <div class="detail-kv"><span>Bari &amp; Katti Deductions</span><strong>Rs. ${deductions}</strong></div>
         <div class="detail-kv"><span>Total Loss</span><strong class="neg">Rs. ${lost}</strong></div>
-        <div class="detail-kv"><span>Net Profit / Loss</span><strong class="${net >= 0 ? "pos" : "neg"}">${sign}Rs. ${net}</strong></div>
       `;
     }
 
@@ -587,10 +669,34 @@
       const row = document.createElement("div");
       row.className = "member-row";
       row.innerHTML = `
-        <input type="text" class="m-name" list="savedMembersList" placeholder="Search or type member" value="${escapeHtml(name)}" />
+        <div class="picker-wrap">
+          <input type="text" class="m-name" placeholder="Search or type member" value="${escapeHtml(name)}" autocomplete="off" />
+          <div class="picker-menu"></div>
+        </div>
         <input type="text" class="m-stake" inputmode="numeric" placeholder="Stake" value="${escapeHtml(stake)}" oninput="sanitizeInt(this);" />
-        <button type="button" onclick="this.parentElement.remove()">X</button>
+        <button type="button" class="remove-row-btn">X</button>
       `;
+
+      const nameInput = row.querySelector(".m-name");
+      nameInput.addEventListener("focus", () => {
+        document.querySelectorAll(".picker-menu.open").forEach((m) => m.classList.remove("open"));
+        renderPickerMenu(nameInput);
+      });
+      nameInput.addEventListener("input", () => {
+        renderPickerMenu(nameInput);
+      });
+      nameInput.addEventListener("blur", () => {
+        setTimeout(() => {
+          row.querySelector(".picker-menu").classList.remove("open");
+          refreshAllPickerMenus();
+        }, 120);
+      });
+
+      row.querySelector(".remove-row-btn").addEventListener("click", () => {
+        row.remove();
+        refreshAllPickerMenus();
+      });
+
       container.appendChild(row);
     }
 
@@ -617,8 +723,7 @@
 
       const membersList = document.getElementById("membersList");
       membersList.innerHTML = "";
-      refreshMemberDatalist();
-      addMemberRow("Self", String(pandemTotal));
+      addMemberRow("", "");
       showStep(2);
     }
 
@@ -643,15 +748,25 @@
     function saveBout(status) {
       if (!draft) return;
       const rows = Array.from(document.querySelectorAll("#membersList .member-row"));
-      const members = rows.map((r, idx) => {
-        const rawName = r.querySelector(".m-name").value.trim() || `Member ${idx + 1}`;
+      const seenKeys = new Set();
+      const members = [];
+
+      for (let i = 0; i < rows.length; i += 1) {
+        const r = rows[i];
+        const rawName = r.querySelector(".m-name").value.trim() || `Member ${i + 1}`;
+        const key = rawName.toLowerCase();
+        if (seenKeys.has(key)) {
+          alert(`Duplicate member "${rawName}" in the same bout. Please choose a different member.`);
+          return;
+        }
+        seenKeys.add(key);
         registerMemberName(rawName);
-        return {
+        members.push({
           name: rawName,
           stake: Number(r.querySelector(".m-stake").value) || 0,
           payout: 0
-        };
-      });
+        });
+      }
 
       const stakeSum = members.reduce((acc, m) => acc + m.stake, 0);
       const calc = computePoolBreakdown(draft);
@@ -694,18 +809,19 @@
       const b = bouts.find((x) => x.id === id);
       if (!b) return;
       const calc = computePoolBreakdown(b);
+      const isWin = b.status === "WIN";
       document.getElementById("detailTitle").textContent = `${b.day} • ${b.rangu || "No Rangu"} (${b.status})`;
       document.getElementById("detailBody").innerHTML = `
         <div class="detail-kv"><span>Pandem Total</span><strong>Rs. ${calc.total}</strong></div>
         <div class="detail-kv"><span>Bari Declared Base</span><strong>Rs. ${calc.base}${calc.declared > 0 ? " (Declared)" : " (Same)"}</strong></div>
         <div class="detail-kv"><span>Bari Cut</span><strong>Rs. ${calc.bariCut}</strong></div>
         <div class="detail-kv"><span>Katti Cut</span><strong>Rs. ${calc.kattiCut}</strong></div>
-        <div class="detail-kv"><span>Prize Pool</span><strong class="pos">Rs. ${calc.prizePool}</strong></div>
+        <div class="detail-kv"><span>Prize Pool</span><strong class="${isWin ? "pos" : "neg"}">Rs. ${isWin ? calc.prizePool : 0}</strong></div>
         <div style="margin-top:10px;font-size:13px;color:var(--muted);">Members</div>
         ${(b.members || []).map((m) => `
           <div class="detail-kv">
-            <span>${escapeHtml(m.name)} (Stake: Rs. ${m.stake})</span>
-            <strong class="${b.status === "WIN" ? "pos" : "neg"}">${b.status === "WIN" ? "Rs. " + m.payout : "-Rs. " + m.stake}</strong>
+            <span class="${isWin ? "pos" : "neg"}">${escapeHtml(m.name)} (Stake: Rs. ${m.stake})</span>
+            <strong class="${isWin ? "pos" : "neg"}">${isWin ? "Rs. " + m.payout : "Rs. 0"}</strong>
           </div>
         `).join("")}
       `;
@@ -760,9 +876,9 @@
             </div>
             <div class="breakdown">
               Total: Rs. ${calc.total} | Bari Base: Rs. ${calc.base} |
-              Prize Pool: <span class="${isWin ? "prize-text" : "badge-loss"}">Rs. ${isWin ? calc.prizePool : 0}</span><br/>
-              ${escapeHtml(membersText)}
+              Prize Pool: <span class="${isWin ? "prize-text" : "badge-loss"}">Rs. ${isWin ? calc.prizePool : 0}</span>
             </div>
+            <div class="members-line ${isWin ? "win" : "loss"}">${escapeHtml(membersText)}</div>
           </div>
         `;
       }).join("");
@@ -770,6 +886,7 @@
 
     function exportReceiptImage(bout) {
       const calc = computePoolBreakdown(bout);
+      const isWin = bout.status === "WIN";
       const canvas = document.createElement("canvas");
       canvas.width = 900;
       canvas.height = 1120;
@@ -795,7 +912,7 @@
         ["Bari Cut", `Rs. ${calc.bariCut}`],
         ["Katti Cut", `Rs. ${calc.kattiCut}`],
         ["Total Deductions", `Rs. ${calc.totalDeductions}`],
-        ["Prize Pool", `Rs. ${bout.status === "WIN" ? calc.prizePool : 0}`]
+        ["Prize Pool", `Rs. ${isWin ? calc.prizePool : 0}`]
       ];
 
       let y = 240;
@@ -803,7 +920,7 @@
       for (const [label, val] of rows) {
         ctx.fillStyle = "#cfc9be";
         ctx.fillText(label, 72, y);
-        ctx.fillStyle = label === "Prize Pool" && bout.status === "WIN" ? "#4ea874" : "#ffffff";
+        ctx.fillStyle = label === "Prize Pool" ? (isWin ? "#4ea874" : "#cf665b") : "#ffffff";
         ctx.fillText(val, 470, y);
         y += 64;
       }
@@ -816,8 +933,8 @@
 
       ctx.font = "25px sans-serif";
       for (const m of (bout.members || [])) {
-        const line = `${m.name || "Member"} — Stake: ${m.stake || 0} | Payout: ${bout.status === "WIN" ? (m.payout ?? 0) : 0}`;
-        ctx.fillStyle = "#ece8df";
+        const line = `${m.name || "Member"} — Stake: ${m.stake || 0} → ${isWin ? (m.payout ?? 0) : 0}`;
+        ctx.fillStyle = isWin ? "#4ea874" : "#cf665b";
         ctx.fillText(line.slice(0, 56), 72, y);
         y += 46;
         if (y > canvas.height - 90) break;
@@ -829,7 +946,6 @@
       openModal("receiptModal");
     }
 
-    refreshMemberDatalist();
     resetSetup();
     renderAll();
   </script>
