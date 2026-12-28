@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Kodi Pandem Calculator</title>
+  <title>Pandem Distribution Calculator</title>
   <style>
     :root {
       --bg: #111413;
@@ -28,16 +28,32 @@
       padding: 16px 16px 76px;
     }
     .app { max-width: 560px; margin: 0 auto; }
-    .topbar {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 10px;
-      margin-bottom: 14px;
+    .header-block { margin-bottom: 14px; }
+    h1 {
+      margin: 0 0 10px;
+      font-size: 20px;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    h1 { margin: 0 0 4px; font-size: 22px; }
     .sub { color: var(--muted); font-size: 12px; }
-    .top-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .nav-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .nav-link {
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: underline;
+      background: transparent;
+      border: none;
+      padding: 6px 4px;
+      cursor: pointer;
+    }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -278,22 +294,20 @@
 </head>
 <body>
   <div class="app">
-    <div class="topbar">
-      <div>
-        <h1>Kodi Pandem Calculator</h1>
-        <div class="sub">100% Offline • Zero Ads • Zero Tracking • No Permissions</div>
-      </div>
-      <div class="top-actions">
+    <div class="header-block">
+      <h1>Pandem Distribution Calculator</h1>
+      <div class="nav-bar">
         <button type="button" class="sm" onclick="openAddMembersModal()">+ Members</button>
         <button type="button" class="sm" onclick="openAllMembersModal()">All Members</button>
         <button type="button" class="sm" onclick="openPayoutsModal()">Payouts</button>
+        <button type="button" class="nav-link" onclick="openResultsModal()">Results</button>
       </div>
     </div>
 
     <div id="allDaysDoneBanner" class="cycle-banner hidden">
       <div>
         <strong style="color:var(--warn);">All 3 Days Completed</strong>
-        <div class="sub">Start a new cycle to unlock Day 1–3 again (history stays in All Days).</div>
+        <div class="sub">Start a new cycle to unlock Day 1–3 entry (all dates stay in Results).</div>
       </div>
       <button type="button" class="warn sm" onclick="startNewCycle()">New Cycle</button>
     </div>
@@ -415,6 +429,42 @@
     </div>
   </div>
 
+  <!-- Results by Date Modal -->
+  <div id="resultsModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="modal-head">
+        <strong>Results by Date</strong>
+        <button type="button" class="sm" onclick="closeModal('resultsModal')">Close</button>
+      </div>
+
+      <div class="field">
+        <label for="resultsDatePicker">Pick Date</label>
+        <input id="resultsDatePicker" type="date" onchange="renderResultsForDate(this.value)" />
+      </div>
+
+      <div class="sub" style="margin-bottom:6px;">Recorded Dates</div>
+      <div id="resultsDateChips" class="chip-list" style="margin-top:0;margin-bottom:14px;"></div>
+
+      <div class="stats">
+        <div class="stat blue"><div class="k">Total Bouts</div><div class="v" id="resTotal">0</div></div>
+        <div class="stat green"><div class="k">Won</div><div class="v" id="resWon">0</div></div>
+        <div class="stat red"><div class="k">Lost</div><div class="v" id="resLost">0</div></div>
+      </div>
+
+      <div class="summary-strip">
+        <div><div class="lbl">Day Pandem Total</div><div class="val" id="resSumTotal">Rs. 0</div></div>
+        <div><div class="lbl">Prize Won</div><div class="val win" id="resSumPrize">Rs. 0</div></div>
+        <div><div class="lbl">Losses</div><div class="val loss" id="resSumLoss">Rs. 0</div></div>
+      </div>
+
+      <div class="row" style="margin-bottom:12px;">
+        <button type="button" class="sm" onclick="copySelectedDateSummary()">Copy Date Summary</button>
+      </div>
+
+      <div id="resultsBoutList"></div>
+    </div>
+  </div>
+
   <!-- Undo Toast -->
   <div id="undoToast" class="undo-toast">
     <span id="undoText" style="font-size:13px;">Bout deleted.</span>
@@ -523,6 +573,7 @@
     let draft = null;
     let lastDeleted = null;
     let undoTimer = null;
+    let activeResultsDate = "";
 
     function loadJson(key, fallback) {
       try {
@@ -560,6 +611,23 @@
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
+    }
+
+    function toLocalDateKey(ts) {
+      const n = Number(ts);
+      const d = Number.isFinite(n) && n > 0 ? new Date(n) : new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    function getBoutDateKey(b) {
+      if (b && typeof b.dateKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.dateKey)) {
+        return b.dateKey;
+      }
+      const fallbackTs = (b && (b.settledAt || Number(b.id))) || Date.now();
+      return toLocalDateKey(fallbackTs);
     }
 
     function formatTime(ts) {
@@ -616,7 +684,7 @@
     function completeCurrentDay() {
       const day = document.getElementById("dayFilter").value;
       if (day === "ALL" || completedDays.includes(day)) return;
-      if (!confirm(`Mark ${day} as completed? It will be locked and removed from active day selection.`)) return;
+      if (!confirm(`Mark ${day} as completed? It will lock for new entry, while all past results stay accessible in Results.`)) return;
       completedDays.push(day);
       saveCompletedDays();
       const remaining = getActiveDays();
@@ -626,7 +694,7 @@
     }
 
     function startNewCycle() {
-      if (!confirm("Start a new cycle? Day 1–3 will unlock again while past bouts remain in All Days.")) return;
+      if (!confirm("Start a new cycle? Day 1–3 will unlock again while all past dates remain in Results.")) return;
       completedDays = [];
       saveCompletedDays();
       syncDaySelectors("Day 1");
@@ -1144,7 +1212,8 @@
         });
       }
 
-      const bout = { ...draft, status, members, settledAt: Date.now() };
+      const now = Date.now();
+      const bout = { ...draft, status, members, settledAt: now, dateKey: toLocalDateKey(now) };
       bouts.unshift(bout);
       saveBouts();
       savedBouts = savedBouts.filter((s) => s.id !== bout.id);
@@ -1164,6 +1233,10 @@
       saveBouts();
       closeModal("boutDetailModal");
       renderAll();
+      if (document.getElementById("resultsModal").classList.contains("open")) {
+        renderResultsChips();
+        renderResultsForDate(activeResultsDate || toLocalDateKey(Date.now()));
+      }
 
       lastDeleted = { bout: removed, index: idx };
       document.getElementById("undoText").textContent = `Deleted ${removed.day} • ${removed.rangu || "No Rangu"}.`;
@@ -1184,13 +1257,17 @@
       lastDeleted = null;
       document.getElementById("undoToast").classList.remove("open");
       renderAll();
+      if (document.getElementById("resultsModal").classList.contains("open")) {
+        renderResultsChips();
+        renderResultsForDate(activeResultsDate || toLocalDateKey(Date.now()));
+      }
     }
 
     function buildBoutSummaryText(b) {
       const calc = computePoolBreakdown(b);
       const isWin = b.status === "WIN";
       const lines = [
-        `*Kodi Pandem — ${b.day} (${b.status})*`,
+        `*Pandem Distribution — ${getBoutDateKey(b)} (${b.day} • ${b.status})*`,
         `Rangu: ${b.rangu || "-"} | Time: ${formatDateTime(b.settledAt)}`,
         `Total: Rs. ${calc.total} | Bari Base: Rs. ${calc.base}`,
         `Bari Cut: Rs. ${calc.bariCut} | Katti Cut: Rs. ${calc.kattiCut}`,
@@ -1223,6 +1300,111 @@
       copyTextToClipboard(header + body, "WhatsApp summary copied!");
     }
 
+    function getRecordedDates() {
+      const set = new Set(bouts.map((b) => getBoutDateKey(b)));
+      return Array.from(set).sort((a, b) => b.localeCompare(a));
+    }
+
+    function openResultsModal() {
+      const dates = getRecordedDates();
+      const initial = activeResultsDate && dates.includes(activeResultsDate)
+        ? activeResultsDate
+        : (dates[0] || toLocalDateKey(Date.now()));
+      document.getElementById("resultsDatePicker").value = initial;
+      renderResultsChips();
+      renderResultsForDate(initial);
+      openModal("resultsModal");
+    }
+
+    function renderResultsChips() {
+      const dates = getRecordedDates();
+      const wrap = document.getElementById("resultsDateChips");
+      if (!dates.length) {
+        wrap.innerHTML = `<div class="sub">No recorded dates yet.</div>`;
+        return;
+      }
+      wrap.innerHTML = dates.map((dk) => {
+        const count = bouts.filter((b) => getBoutDateKey(b) === dk).length;
+        const activeStyle = dk === activeResultsDate ? "border-color:var(--accent);color:var(--accent);" : "";
+        return `
+          <button type="button" class="sm" style="${activeStyle}" onclick="selectResultsDate('${dk}')">
+            ${escapeHtml(dk)} (${count})
+          </button>
+        `;
+      }).join("");
+    }
+
+    function selectResultsDate(dk) {
+      document.getElementById("resultsDatePicker").value = dk;
+      renderResultsForDate(dk);
+    }
+
+    function renderBoutCardsHtml(list) {
+      if (!list.length) {
+        return `<div class="sub">No bouts recorded for this selection.</div>`;
+      }
+      return list.map((b) => {
+        const calc = computePoolBreakdown(b);
+        const isWin = b.status === "WIN";
+        const membersText = (b.members || [])
+          .map((m) => `${m.name}: ${m.stake} → ${isWin ? m.payout : 0}`)
+          .join(" | ");
+        return `
+          <div class="bout-item ${isWin ? "win-card" : ""}" onclick="openBoutDetail('${b.id}')">
+            <div class="bout-top">
+              <span>${escapeHtml(b.day)} • ${escapeHtml(b.rangu || "No Rangu")}</span>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span class="sub">${formatTime(b.settledAt)}</span>
+                <span class="${isWin ? "badge-win" : "badge-loss"}">${b.status}</span>
+                <button type="button" class="icon-btn" title="Delete" onclick="deleteBout('${b.id}', event)">🗑</button>
+              </div>
+            </div>
+            <div class="breakdown">
+              Date: ${escapeHtml(getBoutDateKey(b))} | Total: Rs. ${calc.total} | Bari Base: Rs. ${calc.base} |
+              Prize Pool: <span class="${isWin ? "prize-text" : "badge-loss"}">Rs. ${isWin ? calc.prizePool : 0}</span>
+            </div>
+            <div class="members-line ${isWin ? "win" : "loss"}">${escapeHtml(membersText)}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderResultsForDate(dk) {
+      activeResultsDate = dk || toLocalDateKey(Date.now());
+      renderResultsChips();
+      const dayBouts = bouts.filter((b) => getBoutDateKey(b) === activeResultsDate);
+
+      const won = dayBouts.filter((b) => b.status === "WIN").length;
+      const lost = dayBouts.filter((b) => b.status === "LOSS").length;
+      let total = 0, prize = 0, loss = 0;
+      dayBouts.forEach((b) => {
+        const calc = computePoolBreakdown(b);
+        total += calc.total;
+        if (b.status === "WIN") prize += calc.prizePool;
+        else loss += calc.total;
+      });
+
+      document.getElementById("resTotal").textContent = String(dayBouts.length);
+      document.getElementById("resWon").textContent = String(won);
+      document.getElementById("resLost").textContent = String(lost);
+      document.getElementById("resSumTotal").textContent = `Rs. ${total}`;
+      document.getElementById("resSumPrize").textContent = `Rs. ${prize}`;
+      document.getElementById("resSumLoss").textContent = `Rs. ${loss}`;
+      document.getElementById("resultsBoutList").innerHTML = renderBoutCardsHtml(dayBouts);
+    }
+
+    function copySelectedDateSummary() {
+      const dk = activeResultsDate || document.getElementById("resultsDatePicker").value;
+      const dayBouts = bouts.filter((b) => getBoutDateKey(b) === dk);
+      if (!dayBouts.length) {
+        alert("No bouts for this date.");
+        return;
+      }
+      const header = `*Date Results — ${dk} (${dayBouts.length} bouts)*\n\n`;
+      const body = dayBouts.map((b) => buildBoutSummaryText(b)).join("\n\n---\n\n");
+      copyTextToClipboard(header + body, "Date summary copied!");
+    }
+
     function openBoutDetail(id) {
       const b = bouts.find((x) => x.id === id);
       if (!b) return;
@@ -1230,6 +1412,7 @@
       const isWin = b.status === "WIN";
       document.getElementById("detailTitle").textContent = `${b.day} • ${b.rangu || "No Rangu"} (${b.status})`;
       document.getElementById("detailBody").innerHTML = `
+        <div class="detail-kv"><span>Date</span><strong>${escapeHtml(getBoutDateKey(b))}</strong></div>
         <div class="detail-kv"><span>Settled Time</span><strong>${formatDateTime(b.settledAt)}</strong></div>
         <div class="detail-kv"><span>Pandem Total</span><strong>Rs. ${calc.total}</strong></div>
         <div class="detail-kv"><span>Bari Declared Base</span><strong>Rs. ${calc.base}${calc.declared > 0 ? " (Declared)" : " (Same)"}</strong></div>
@@ -1261,7 +1444,7 @@
         return;
       }
       sel.innerHTML = winBouts.map((b) =>
-        `<option value="${b.id}">${escapeHtml(b.day)} • ${escapeHtml(b.rangu || "No Rangu")} (Rs. ${computePoolBreakdown(b).prizePool})</option>`
+        `<option value="${b.id}">${escapeHtml(getBoutDateKey(b))} • ${escapeHtml(b.day)} • ${escapeHtml(b.rangu || "No Rangu")} (Rs. ${computePoolBreakdown(b).prizePool})</option>`
       ).join("");
       renderPayoutsTable();
       openModal("payoutsModal");
@@ -1384,36 +1567,7 @@
       document.getElementById("sumPrize").textContent = `Rs. ${prizeWon}`;
       document.getElementById("sumLoss").textContent = `Rs. ${losses}`;
 
-      const hist = document.getElementById("boutHistory");
-      if (!visible.length) {
-        hist.innerHTML = `<div class="sub">No bouts recorded for this filter.</div>`;
-        return;
-      }
-
-      hist.innerHTML = visible.map((b) => {
-        const calc = computePoolBreakdown(b);
-        const isWin = b.status === "WIN";
-        const membersText = (b.members || [])
-          .map((m) => `${m.name}: ${m.stake} → ${isWin ? m.payout : 0}`)
-          .join(" | ");
-        return `
-          <div class="bout-item ${isWin ? "win-card" : ""}" onclick="openBoutDetail('${b.id}')">
-            <div class="bout-top">
-              <span>${escapeHtml(b.day)} • ${escapeHtml(b.rangu || "No Rangu")}</span>
-              <div style="display:flex;align-items:center;gap:6px;">
-                <span class="sub">${formatTime(b.settledAt)}</span>
-                <span class="${isWin ? "badge-win" : "badge-loss"}">${b.status}</span>
-                <button type="button" class="icon-btn" title="Delete" onclick="deleteBout('${b.id}', event)">🗑</button>
-              </div>
-            </div>
-            <div class="breakdown">
-              Total: Rs. ${calc.total} | Bari Base: Rs. ${calc.base} |
-              Prize Pool: <span class="${isWin ? "prize-text" : "badge-loss"}">Rs. ${isWin ? calc.prizePool : 0}</span>
-            </div>
-            <div class="members-line ${isWin ? "win" : "loss"}">${escapeHtml(membersText)}</div>
-          </div>
-        `;
-      }).join("");
+      document.getElementById("boutHistory").innerHTML = renderBoutCardsHtml(visible);
     }
 
     function exportReceiptImage(bout) {
@@ -1432,11 +1586,11 @@
 
       ctx.fillStyle = "#f1efe9";
       ctx.font = "bold 36px sans-serif";
-      ctx.fillText("Kodi Pandem Calculator", 72, 110);
+      ctx.fillText("Pandem Distribution Calculator", 72, 110);
 
       ctx.fillStyle = "#a6aba7";
       ctx.font = "23px sans-serif";
-      ctx.fillText(`Day: ${bout.day || "-"} | Rangu: ${bout.rangu || "-"} | ${bout.status || "WIN"} | ${formatTime(bout.settledAt)}`, 72, 158);
+      ctx.fillText(`${getBoutDateKey(bout)} | ${bout.day || "-"} | ${bout.rangu || "-"} | ${bout.status || "WIN"} | ${formatTime(bout.settledAt)}`, 72, 158);
 
       const rows = [
         ["Pandem Total", `Rs. ${calc.total}`],
@@ -1478,7 +1632,7 @@
       openModal("receiptModal");
     }
 
-    syncDaySelectors("Day 1");
+    syncDaySelectors(getActiveDays()[0] || "ALL");
     resetSetup();
     renderSavedBouts();
     renderAll();
