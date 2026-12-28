@@ -44,16 +44,6 @@
       flex-wrap: wrap;
       align-items: center;
     }
-    .nav-link {
-      color: var(--accent);
-      font-size: 13px;
-      font-weight: 600;
-      text-decoration: underline;
-      background: transparent;
-      border: none;
-      padding: 6px 4px;
-      cursor: pointer;
-    }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -96,16 +86,17 @@
     .summary-strip .val { font-size: 14px; font-weight: 700; margin-top: 2px; }
     .summary-strip .val.win { color: var(--win); }
     .summary-strip .val.loss { color: var(--loss); }
-    .cycle-banner {
+    .done-banner {
       border: 1px solid var(--warn);
       background: #2a2415;
       border-radius: 12px;
-      padding: 12px;
+      padding: 10px 12px;
       margin-bottom: 14px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 10px;
+      font-size: 13px;
     }
     .stake-banner {
       background: var(--panel-2);
@@ -300,25 +291,22 @@
         <button type="button" class="sm" onclick="openAddMembersModal()">+ Members</button>
         <button type="button" class="sm" onclick="openAllMembersModal()">All Members</button>
         <button type="button" class="sm" onclick="openPayoutsModal()">Payouts</button>
-        <button type="button" class="nav-link" onclick="openResultsModal()">Results</button>
+        <button type="button" class="sm" onclick="openResultsModal()">Results</button>
       </div>
     </div>
 
-    <div id="allDaysDoneBanner" class="cycle-banner hidden">
-      <div>
-        <strong style="color:var(--warn);">All 3 Days Completed</strong>
-        <div class="sub">Start a new cycle to unlock Day 1–3 entry (all dates stay in Results).</div>
-      </div>
-      <button type="button" class="warn sm" onclick="startNewCycle()">New Cycle</button>
+    <div id="dateDoneBanner" class="done-banner hidden">
+      <span id="dateDoneText" style="color:var(--warn);">This date is marked completed.</span>
+      <button type="button" class="sm" onclick="toggleCompleteSelectedDate(true)">Reopen Date</button>
     </div>
 
     <div class="card">
       <div class="row" style="align-items:flex-end;">
         <div class="field" style="margin-bottom:0;flex:2;">
-          <label for="dayFilter">Day Filter</label>
-          <select id="dayFilter" onchange="renderAll()"></select>
+          <label for="dateFilter">Bout Date</label>
+          <input id="dateFilter" type="date" onchange="onDateFilterChange()" />
         </div>
-        <button type="button" class="warn sm" id="completeDayBtn" onclick="completeCurrentDay()" style="flex:0 0 auto;height:42px;">Mark Day Done</button>
+        <button type="button" class="warn sm" id="completeDayBtn" onclick="toggleCompleteSelectedDate(false)" style="flex:0 0 auto;height:42px;">Complete Day</button>
       </div>
     </div>
 
@@ -338,8 +326,8 @@
       <h2 style="margin:0 0 12px;font-size:17px;">1. Pandem &amp; Commission Setup</h2>
 
       <div class="field">
-        <label for="boutDay">Day (Optional)</label>
-        <select id="boutDay"></select>
+        <label for="boutDate">Bout Date</label>
+        <input id="boutDate" type="date" />
       </div>
 
       <div class="field">
@@ -429,20 +417,20 @@
     </div>
   </div>
 
-  <!-- Results by Date Modal -->
+  <!-- Results by Bout Date Modal -->
   <div id="resultsModal" class="modal-backdrop">
     <div class="modal-box">
       <div class="modal-head">
-        <strong>Results by Date</strong>
+        <strong>Results by Bout Date</strong>
         <button type="button" class="sm" onclick="closeModal('resultsModal')">Close</button>
       </div>
 
       <div class="field">
-        <label for="resultsDatePicker">Pick Date</label>
+        <label for="resultsDatePicker">Pick Bout Date</label>
         <input id="resultsDatePicker" type="date" onchange="renderResultsForDate(this.value)" />
       </div>
 
-      <div class="sub" style="margin-bottom:6px;">Recorded Dates</div>
+      <div class="sub" style="margin-bottom:6px;">Recorded Bout Dates</div>
       <div id="resultsDateChips" class="chip-list" style="margin-top:0;margin-bottom:14px;"></div>
 
       <div class="stats">
@@ -560,15 +548,14 @@
   </div>
 
   <script>
-    const DAYS = ["Day 1", "Day 2", "Day 3"];
     const BOUTS_KEY = "kodi_pandem_bouts_v1";
     const MEMBERS_KEY = "kodi_pandem_members_v1";
     const SAVED_BOUTS_KEY = "kodi_pandem_saved_bouts_v1";
-    const COMPLETED_DAYS_KEY = "kodi_pandem_completed_days_v1";
+    const COMPLETED_DATES_KEY = "kodi_pandem_completed_dates_v1";
 
     let bouts = loadJson(BOUTS_KEY, []);
     let savedBouts = loadJson(SAVED_BOUTS_KEY, []);
-    let completedDays = loadJson(COMPLETED_DAYS_KEY, []);
+    let completedDates = loadJson(COMPLETED_DATES_KEY, []);
     let savedMembers = loadJson(MEMBERS_KEY, []).filter((m) => String(m).trim().toLowerCase() !== "self");
     let draft = null;
     let lastDeleted = null;
@@ -593,8 +580,8 @@
       try { localStorage.setItem(SAVED_BOUTS_KEY, JSON.stringify(savedBouts)); } catch {}
     }
 
-    function saveCompletedDays() {
-      try { localStorage.setItem(COMPLETED_DAYS_KEY, JSON.stringify(completedDays)); } catch {}
+    function saveCompletedDates() {
+      try { localStorage.setItem(COMPLETED_DATES_KEY, JSON.stringify(completedDates)); } catch {}
     }
 
     function saveMembersList() {
@@ -650,56 +637,41 @@
       document.getElementById(id).classList.remove("open");
     }
 
-    function getActiveDays() {
-      return DAYS.filter((d) => !completedDays.includes(d));
+    function getSelectedBoutDate() {
+      return document.getElementById("dateFilter").value || toLocalDateKey(Date.now());
     }
 
-    function syncDaySelectors(preferredDay = null) {
-      const active = getActiveDays();
-      const filterEl = document.getElementById("dayFilter");
-      const boutDayEl = document.getElementById("boutDay");
-      const prevFilter = preferredDay || filterEl.value;
+    function onDateFilterChange() {
+      const dk = getSelectedBoutDate();
+      document.getElementById("boutDate").value = dk;
+      syncDateDoneBanner(dk);
+      renderAll();
+    }
 
-      filterEl.innerHTML =
-        `<option value="ALL">All Days</option>` +
-        active.map((d) => `<option value="${d}">${d}</option>`).join("");
+    function syncDateDoneBanner(dk) {
+      const isDone = completedDates.includes(dk);
+      document.getElementById("dateDoneBanner").classList.toggle("hidden", !isDone);
+      document.getElementById("dateDoneText").textContent = `${dk} is marked completed.`;
+      const btn = document.getElementById("completeDayBtn");
+      btn.textContent = isDone ? "Completed" : "Complete Day";
+      btn.disabled = isDone;
+    }
 
-      if (prevFilter === "ALL" || active.includes(prevFilter)) {
-        filterEl.value = prevFilter;
-      } else {
-        filterEl.value = active[0] || "ALL";
+    function toggleCompleteSelectedDate(reopen) {
+      const dk = getSelectedBoutDate();
+      if (!dk) return;
+      if (reopen) {
+        completedDates = completedDates.filter((d) => d !== dk);
+        saveCompletedDates();
+        syncDateDoneBanner(dk);
+        return;
       }
-
-      boutDayEl.innerHTML =
-        `<option value="">Select Day</option>` +
-        active.map((d) => `<option value="${d}">${d}</option>`).join("");
-
-      const allDone = active.length === 0;
-      document.getElementById("allDaysDoneBanner").classList.toggle("hidden", !allDone);
-      const doneBtn = document.getElementById("completeDayBtn");
-      doneBtn.disabled = allDone || filterEl.value === "ALL";
-      doneBtn.textContent = filterEl.value === "ALL" ? "Select Day" : `Complete ${filterEl.value}`;
-    }
-
-    function completeCurrentDay() {
-      const day = document.getElementById("dayFilter").value;
-      if (day === "ALL" || completedDays.includes(day)) return;
-      if (!confirm(`Mark ${day} as completed? It will lock for new entry, while all past results stay accessible in Results.`)) return;
-      completedDays.push(day);
-      saveCompletedDays();
-      const remaining = getActiveDays();
-      syncDaySelectors(remaining[0] || "ALL");
-      resetSetup();
-      renderAll();
-    }
-
-    function startNewCycle() {
-      if (!confirm("Start a new cycle? Day 1–3 will unlock again while all past dates remain in Results.")) return;
-      completedDays = [];
-      saveCompletedDays();
-      syncDaySelectors("Day 1");
-      resetSetup();
-      renderAll();
+      if (!confirm(`Mark ${dk} as completed? You can still view or reopen it in Results.`)) return;
+      if (!completedDates.includes(dk)) {
+        completedDates.push(dk);
+        saveCompletedDates();
+      }
+      syncDateDoneBanner(dk);
     }
 
     function registerMemberName(name) {
@@ -926,7 +898,7 @@
     }
 
     function exportBackupJson() {
-      const payload = JSON.stringify({ bouts, savedBouts, completedDays, savedMembers }, null, 2);
+      const payload = JSON.stringify({ bouts, savedBouts, completedDates, savedMembers }, null, 2);
       const area = document.getElementById("backupJsonArea");
       area.value = payload;
       if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -941,12 +913,12 @@
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed.bouts)) { bouts = parsed.bouts; saveBouts(); }
         if (Array.isArray(parsed.savedBouts)) { savedBouts = parsed.savedBouts; saveSavedBouts(); }
-        if (Array.isArray(parsed.completedDays)) { completedDays = parsed.completedDays; saveCompletedDays(); }
+        if (Array.isArray(parsed.completedDates)) { completedDates = parsed.completedDates; saveCompletedDates(); }
         if (Array.isArray(parsed.savedMembers)) {
           savedMembers = parsed.savedMembers.filter((m) => String(m).trim().toLowerCase() !== "self");
           saveMembersList();
         }
-        syncDaySelectors();
+        syncDateDoneBanner(getSelectedBoutDate());
         renderAll();
         openAllMembersModal();
         alert("Backup restored.");
@@ -961,9 +933,7 @@
     }
 
     function resetSetup() {
-      const active = getActiveDays();
-      const filterDay = document.getElementById("dayFilter").value;
-      document.getElementById("boutDay").value = active.includes(filterDay) ? filterDay : (active[0] || "");
+      document.getElementById("boutDate").value = getSelectedBoutDate();
       document.getElementById("kodiRangu").value = "";
       document.getElementById("pandemTotal").value = "";
       document.getElementById("bariDeclared").value = "";
@@ -1030,7 +1000,7 @@
           : `<span class="neg">Over by Rs. ${Math.abs(diff)}</span>`;
 
       document.getElementById("step2StakeBanner").innerHTML = `
-        <div><strong>Pandem Total:</strong> Rs. ${draft.pandemTotal} &nbsp;|&nbsp; <strong>Bari Base:</strong> Rs. ${calc.base}</div>
+        <div><strong>Date:</strong> ${escapeHtml(draft.dateKey)} &nbsp;|&nbsp; <strong>Pandem Total:</strong> Rs. ${draft.pandemTotal} &nbsp;|&nbsp; <strong>Bari Base:</strong> Rs. ${calc.base}</div>
         <div><strong>Prize Pool (if WIN):</strong> <span class="pos">Rs. ${calc.prizePool}</span> &nbsp;|&nbsp; <strong>Allocated:</strong> Rs. ${allocated} (${statusText})</div>
       `;
     }
@@ -1047,20 +1017,20 @@
 
     function goStep2(existingDraft = null) {
       if (existingDraft) {
-        draft = { ...existingDraft };
+        draft = { ...existingDraft, dateKey: existingDraft.dateKey || getBoutDateKey(existingDraft) };
       } else {
         const pandemTotal = Number(document.getElementById("pandemTotal").value) || 0;
         if (pandemTotal <= 0) {
           alert("Please enter a valid Pandem Total.");
           return;
         }
-        const active = getActiveDays();
-        const filterDay = document.getElementById("dayFilter").value;
-        const chosenDay = document.getElementById("boutDay").value || (active.includes(filterDay) ? filterDay : (active[0] || "Day 1"));
+        const chosenDate = document.getElementById("boutDate").value || getSelectedBoutDate();
+        document.getElementById("dateFilter").value = chosenDate;
+        syncDateDoneBanner(chosenDate);
 
         draft = {
           id: draft && draft.id ? draft.id : String(Date.now()),
-          day: chosenDay,
+          dateKey: chosenDate,
           rangu: document.getElementById("kodiRangu").value.trim(),
           pandemTotal,
           bariDeclared: Number(document.getElementById("bariDeclared").value) || 0,
@@ -1086,7 +1056,7 @@
     function editStep1KeepDraft() {
       if (!draft) { showStep(1); return; }
       draft.members = collectRowsFromDom();
-      document.getElementById("boutDay").value = draft.day || "";
+      document.getElementById("boutDate").value = draft.dateKey || getSelectedBoutDate();
       document.getElementById("kodiRangu").value = draft.rangu || "";
       document.getElementById("pandemTotal").value = String(draft.pandemTotal || "");
       document.getElementById("bariDeclared").value = draft.bariDeclared ? String(draft.bariDeclared) : "";
@@ -1108,7 +1078,13 @@
       if (!draft) return;
       const rows = collectRowsFromDom();
       rows.forEach((r) => registerMemberName(r.name));
-      const frozen = { ...draft, id: draft.id || String(Date.now()), members: rows, frozenAt: Date.now() };
+      const frozen = {
+        ...draft,
+        id: draft.id || String(Date.now()),
+        dateKey: draft.dateKey || getSelectedBoutDate(),
+        members: rows,
+        frozenAt: Date.now()
+      };
       const idx = savedBouts.findIndex((s) => s.id === frozen.id);
       if (idx >= 0) savedBouts[idx] = frozen;
       else savedBouts.unshift(frozen);
@@ -1147,11 +1123,12 @@
       }
       card.classList.remove("hidden");
       list.innerHTML = savedBouts.map((s) => {
+        const dk = getBoutDateKey(s);
         const names = (s.members || []).map((m) => `${m.name} (${m.stake})`).join(", ");
         return `
           <div class="saved-item" onclick="resumeSavedBout('${s.id}')">
             <div class="bout-top">
-              <span>${escapeHtml(s.day)} • ${escapeHtml(s.rangu || "No Rangu")} • Rs. ${s.pandemTotal}</span>
+              <span>${escapeHtml(dk)} • ${escapeHtml(s.rangu || "No Rangu")} • Rs. ${s.pandemTotal}</span>
               <button type="button" class="icon-btn" title="Discard" onclick="discardSavedBout('${s.id}', event)">✕</button>
             </div>
             <div class="breakdown">Frozen at ${formatTime(s.frozenAt)} ${names ? "• " + escapeHtml(names) : ""}</div>
@@ -1213,7 +1190,8 @@
       }
 
       const now = Date.now();
-      const bout = { ...draft, status, members, settledAt: now, dateKey: toLocalDateKey(now) };
+      const boutDateKey = draft.dateKey || getSelectedBoutDate();
+      const bout = { ...draft, dateKey: boutDateKey, status, members, settledAt: now };
       bouts.unshift(bout);
       saveBouts();
       savedBouts = savedBouts.filter((s) => s.id !== bout.id);
@@ -1235,11 +1213,11 @@
       renderAll();
       if (document.getElementById("resultsModal").classList.contains("open")) {
         renderResultsChips();
-        renderResultsForDate(activeResultsDate || toLocalDateKey(Date.now()));
+        renderResultsForDate(activeResultsDate || getSelectedBoutDate());
       }
 
       lastDeleted = { bout: removed, index: idx };
-      document.getElementById("undoText").textContent = `Deleted ${removed.day} • ${removed.rangu || "No Rangu"}.`;
+      document.getElementById("undoText").textContent = `Deleted ${getBoutDateKey(removed)} • ${removed.rangu || "No Rangu"}.`;
       document.getElementById("undoToast").classList.add("open");
       clearTimeout(undoTimer);
       undoTimer = setTimeout(() => {
@@ -1259,7 +1237,7 @@
       renderAll();
       if (document.getElementById("resultsModal").classList.contains("open")) {
         renderResultsChips();
-        renderResultsForDate(activeResultsDate || toLocalDateKey(Date.now()));
+        renderResultsForDate(activeResultsDate || getSelectedBoutDate());
       }
     }
 
@@ -1267,8 +1245,8 @@
       const calc = computePoolBreakdown(b);
       const isWin = b.status === "WIN";
       const lines = [
-        `*Pandem Distribution — ${getBoutDateKey(b)} (${b.day} • ${b.status})*`,
-        `Rangu: ${b.rangu || "-"} | Time: ${formatDateTime(b.settledAt)}`,
+        `*Pandem Distribution — ${getBoutDateKey(b)} (${b.status})*`,
+        `Rangu: ${b.rangu || "-"} | Settled: ${formatDateTime(b.settledAt)}`,
         `Total: Rs. ${calc.total} | Bari Base: Rs. ${calc.base}`,
         `Bari Cut: Rs. ${calc.bariCut} | Katti Cut: Rs. ${calc.kattiCut}`,
         `Prize Pool: Rs. ${isWin ? calc.prizePool : 0}`,
@@ -1289,13 +1267,13 @@
     }
 
     function copyWhatsAppSummary() {
-      const filter = document.getElementById("dayFilter").value;
-      const visible = filter === "ALL" ? bouts : bouts.filter((b) => b.day === filter);
+      const dk = getSelectedBoutDate();
+      const visible = bouts.filter((b) => getBoutDateKey(b) === dk);
       if (!visible.length) {
-        alert("No bouts to summarize for this filter.");
+        alert("No bouts to summarize for this date.");
         return;
       }
-      const header = `*${filter} Summary (${visible.length} bouts)*\n\n`;
+      const header = `*Date Summary — ${dk} (${visible.length} bouts)*\n\n`;
       const body = visible.map((b) => buildBoutSummaryText(b)).join("\n\n---\n\n");
       copyTextToClipboard(header + body, "WhatsApp summary copied!");
     }
@@ -1307,9 +1285,10 @@
 
     function openResultsModal() {
       const dates = getRecordedDates();
-      const initial = activeResultsDate && dates.includes(activeResultsDate)
-        ? activeResultsDate
-        : (dates[0] || toLocalDateKey(Date.now()));
+      const selected = getSelectedBoutDate();
+      const initial = dates.includes(selected)
+        ? selected
+        : (activeResultsDate && dates.includes(activeResultsDate) ? activeResultsDate : (dates[0] || selected));
       document.getElementById("resultsDatePicker").value = initial;
       renderResultsChips();
       renderResultsForDate(initial);
@@ -1320,15 +1299,16 @@
       const dates = getRecordedDates();
       const wrap = document.getElementById("resultsDateChips");
       if (!dates.length) {
-        wrap.innerHTML = `<div class="sub">No recorded dates yet.</div>`;
+        wrap.innerHTML = `<div class="sub">No recorded bout dates yet.</div>`;
         return;
       }
       wrap.innerHTML = dates.map((dk) => {
         const count = bouts.filter((b) => getBoutDateKey(b) === dk).length;
+        const doneMark = completedDates.includes(dk) ? " ✓" : "";
         const activeStyle = dk === activeResultsDate ? "border-color:var(--accent);color:var(--accent);" : "";
         return `
           <button type="button" class="sm" style="${activeStyle}" onclick="selectResultsDate('${dk}')">
-            ${escapeHtml(dk)} (${count})
+            ${escapeHtml(dk)}${doneMark} (${count})
           </button>
         `;
       }).join("");
@@ -1341,18 +1321,19 @@
 
     function renderBoutCardsHtml(list) {
       if (!list.length) {
-        return `<div class="sub">No bouts recorded for this selection.</div>`;
+        return `<div class="sub">No bouts recorded for this date.</div>`;
       }
       return list.map((b) => {
         const calc = computePoolBreakdown(b);
         const isWin = b.status === "WIN";
+        const dk = getBoutDateKey(b);
         const membersText = (b.members || [])
           .map((m) => `${m.name}: ${m.stake} → ${isWin ? m.payout : 0}`)
           .join(" | ");
         return `
           <div class="bout-item ${isWin ? "win-card" : ""}" onclick="openBoutDetail('${b.id}')">
             <div class="bout-top">
-              <span>${escapeHtml(b.day)} • ${escapeHtml(b.rangu || "No Rangu")}</span>
+              <span>${escapeHtml(dk)} • ${escapeHtml(b.rangu || "No Rangu")}</span>
               <div style="display:flex;align-items:center;gap:6px;">
                 <span class="sub">${formatTime(b.settledAt)}</span>
                 <span class="${isWin ? "badge-win" : "badge-loss"}">${b.status}</span>
@@ -1360,7 +1341,7 @@
               </div>
             </div>
             <div class="breakdown">
-              Date: ${escapeHtml(getBoutDateKey(b))} | Total: Rs. ${calc.total} | Bari Base: Rs. ${calc.base} |
+              Total: Rs. ${calc.total} | Bari Base: Rs. ${calc.base} |
               Prize Pool: <span class="${isWin ? "prize-text" : "badge-loss"}">Rs. ${isWin ? calc.prizePool : 0}</span>
             </div>
             <div class="members-line ${isWin ? "win" : "loss"}">${escapeHtml(membersText)}</div>
@@ -1370,7 +1351,7 @@
     }
 
     function renderResultsForDate(dk) {
-      activeResultsDate = dk || toLocalDateKey(Date.now());
+      activeResultsDate = dk || getSelectedBoutDate();
       renderResultsChips();
       const dayBouts = bouts.filter((b) => getBoutDateKey(b) === activeResultsDate);
 
@@ -1410,9 +1391,10 @@
       if (!b) return;
       const calc = computePoolBreakdown(b);
       const isWin = b.status === "WIN";
-      document.getElementById("detailTitle").textContent = `${b.day} • ${b.rangu || "No Rangu"} (${b.status})`;
+      const dk = getBoutDateKey(b);
+      document.getElementById("detailTitle").textContent = `${dk} • ${b.rangu || "No Rangu"} (${b.status})`;
       document.getElementById("detailBody").innerHTML = `
-        <div class="detail-kv"><span>Date</span><strong>${escapeHtml(getBoutDateKey(b))}</strong></div>
+        <div class="detail-kv"><span>Bout Date</span><strong>${escapeHtml(dk)}</strong></div>
         <div class="detail-kv"><span>Settled Time</span><strong>${formatDateTime(b.settledAt)}</strong></div>
         <div class="detail-kv"><span>Pandem Total</span><strong>Rs. ${calc.total}</strong></div>
         <div class="detail-kv"><span>Bari Declared Base</span><strong>Rs. ${calc.base}${calc.declared > 0 ? " (Declared)" : " (Same)"}</strong></div>
@@ -1444,7 +1426,7 @@
         return;
       }
       sel.innerHTML = winBouts.map((b) =>
-        `<option value="${b.id}">${escapeHtml(getBoutDateKey(b))} • ${escapeHtml(b.day)} • ${escapeHtml(b.rangu || "No Rangu")} (Rs. ${computePoolBreakdown(b).prizePool})</option>`
+        `<option value="${b.id}">${escapeHtml(getBoutDateKey(b))} • ${escapeHtml(b.rangu || "No Rangu")} (Rs. ${computePoolBreakdown(b).prizePool})</option>`
       ).join("");
       renderPayoutsTable();
       openModal("payoutsModal");
@@ -1545,8 +1527,8 @@
     }
 
     function renderAll() {
-      const filter = document.getElementById("dayFilter").value;
-      const visible = filter === "ALL" ? bouts : bouts.filter((b) => b.day === filter);
+      const dk = getSelectedBoutDate();
+      const visible = bouts.filter((b) => getBoutDateKey(b) === dk);
 
       const won = visible.filter((b) => b.status === "WIN").length;
       const lost = visible.filter((b) => b.status === "LOSS").length;
@@ -1590,7 +1572,7 @@
 
       ctx.fillStyle = "#a6aba7";
       ctx.font = "23px sans-serif";
-      ctx.fillText(`${getBoutDateKey(bout)} | ${bout.day || "-"} | ${bout.rangu || "-"} | ${bout.status || "WIN"} | ${formatTime(bout.settledAt)}`, 72, 158);
+      ctx.fillText(`${getBoutDateKey(bout)} | ${bout.rangu || "-"} | ${bout.status || "WIN"} | ${formatTime(bout.settledAt)}`, 72, 158);
 
       const rows = [
         ["Pandem Total", `Rs. ${calc.total}`],
@@ -1632,7 +1614,9 @@
       openModal("receiptModal");
     }
 
-    syncDaySelectors(getActiveDays()[0] || "ALL");
+    const todayKey = toLocalDateKey(Date.now());
+    document.getElementById("dateFilter").value = todayKey;
+    syncDateDoneBanner(todayKey);
     resetSetup();
     renderSavedBouts();
     renderAll();
