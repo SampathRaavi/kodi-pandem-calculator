@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#111413" />
   <title>Pandem Distribution Calculator</title>
   <style>
     :root {
+      color-scheme: dark;
       --bg: #111413;
       --panel: #181c1a;
       --panel-2: #202523;
@@ -43,6 +45,16 @@
       gap: 8px;
       flex-wrap: wrap;
       align-items: center;
+    }
+    .nav-link {
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: underline;
+      background: transparent;
+      border: none;
+      padding: 6px 4px;
+      cursor: pointer;
     }
     .card {
       background: var(--panel);
@@ -86,17 +98,16 @@
     .summary-strip .val { font-size: 14px; font-weight: 700; margin-top: 2px; }
     .summary-strip .val.win { color: var(--win); }
     .summary-strip .val.loss { color: var(--loss); }
-    .done-banner {
+    .cycle-banner {
       border: 1px solid var(--warn);
       background: #2a2415;
       border-radius: 12px;
-      padding: 10px 12px;
+      padding: 12px;
       margin-bottom: 14px;
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 10px;
-      font-size: 13px;
     }
     .stake-banner {
       background: var(--panel-2);
@@ -281,9 +292,86 @@
       box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
     }
     .undo-toast.open { display: flex; }
+    /* ---- UI refresh ---- */
+    body { font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent; }
+    .nav-bar { flex-wrap: nowrap; gap: 6px; }
+    .nav-bar button { flex: 1 1 auto; min-height: 40px; padding: 8px 6px; white-space: nowrap; }
+    button { min-height: 42px; }
+    button.sm { min-height: 38px; }
+    button:disabled { opacity: 0.38; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+    .ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; flex: none; }
+    button.icon-btn { min-height: 40px; min-width: 40px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+    .sec-title { margin: 0; font-size: 17px; }
+    .sec-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; min-height: 38px; }
+    .date-box { position: relative; display: flex; align-items: center; justify-content: space-between; min-height: 46px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-2); font-size: 15px; font-weight: 600; }
+    .date-box .ico { color: var(--accent); }
+    .date-box input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; padding: 0; }
+    .date-box input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; cursor: pointer; }
+    .date-box:focus-within { border-color: var(--accent); }
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .affix { position: relative; }
+    .affix span { position: absolute; right: 13px; top: 0; bottom: 0; display: flex; align-items: center; color: var(--accent); font-weight: 700; pointer-events: none; }
+    .affix input { padding-right: 34px; }
+    input, select { min-height: 46px; }
+    .preview { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
+    .kv { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
+    .kv > span:first-child { color: var(--muted); }
+    .kv.big { font-size: 16px; font-weight: 700; padding-top: 7px; margin-top: 4px; border-top: 1px solid var(--border); }
+    .remain { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; }
+    .remain b { font-size: 22px; }
+    .bar { height: 10px; border-radius: 99px; background: #0e1110; overflow: hidden; margin: 6px 0 4px; }
+    .bar i { display: block; height: 100%; border-radius: 99px; background: var(--warn); transition: width 0.2s; }
+    .c-ok { color: var(--win); } .c-warn { color: var(--warn); } .c-bad { color: var(--loss); }
+    .bar.ok i { background: var(--win); } .bar.bad i { background: var(--loss); }
+    .member-row { grid-template-columns: 1.5fr 1fr 46px; }
+    .member-row .remove-row-btn { min-height: 46px; padding: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); }
+    .hint { text-align: center; color: var(--muted); font-size: 13px; margin: 2px 0 10px; min-height: 18px; }
+    .bout-title { min-width: 0; overflow-wrap: anywhere; font-size: 15px; }
+    .bout-side { display: flex; align-items: center; gap: 8px; flex: none; }
+    .tag { font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 99px; }
+    .tag.win { background: #1c3b2a; color: #8fe0b2; } .tag.loss { background: #3f1f1d; color: #ffb3ab; }
+    .bout-meta { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px; font-size: 12px; color: var(--muted); margin: 6px 0 8px; }
+    .bout-meta b { display: block; color: var(--text); font-size: 14px; margin-top: 1px; }
+    .mt { font-size: 13px; }
+    .mt th { font-size: 12px; padding: 5px 0; } .mt td { padding: 6px 0; }
+    .mt tr:last-child td { border-bottom: none; }
+    .mt th:nth-child(n+2), .mt td:nth-child(n+2) { text-align: right; padding-left: 10px; white-space: nowrap; }
+    .mt td:first-child { overflow-wrap: anywhere; }
+    .mt.win td:last-child { color: var(--win); font-weight: 700; } .mt.loss td:last-child { color: var(--loss); font-weight: 700; }
+    .led { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; cursor: pointer; }
+    .led-name { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 15px; margin-bottom: 8px; }
+    .led-name .ico { color: var(--muted); }
+    .led-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; font-size: 12px; color: var(--muted); }
+    .led-grid b { display: block; font-size: 15px; color: var(--text); margin-top: 1px; }
+    .led-grid b.pos { color: var(--win); } .led-grid b.neg { color: var(--loss); }
+    .empty { text-align: center; color: var(--muted); font-size: 13px; padding: 14px 0; }
+    .chip-list button.on { border-color: var(--accent); color: var(--accent); }
+    .chip { padding: 0 0 0 12px; font-size: 13px; }
+    .modal-head { font-size: 17px; }
+    #askSheet { z-index: 10001; }
+    #askSheet .modal-box { margin-top: 18vh; }
+    #askBody { font-size: 14px; line-height: 1.5; margin-bottom: 14px; }
+    #askTitle { font-size: 18px; font-weight: 700; margin-bottom: 10px; }
+    #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); background: #f1efe9; color: #121413; font-size: 14px; font-weight: 600; padding: 11px 16px; border-radius: 12px; z-index: 10002; display: none; }
+    #toast.open { display: block; }
+    button, input, select { font-family: inherit; }
+    .bout-meta b.c-ok { color: var(--win); } .bout-meta b.c-bad { color: var(--loss); }
+    .stat .k, .summary-strip .lbl { white-space: nowrap; }
+    .modal-box .stat { padding: 12px 8px 12px 10px; }
+    #step2 .row button, #payoutsModal .row button { padding-left: 4px; padding-right: 4px; white-space: nowrap; }
+    .cycle-banner button { white-space: nowrap; flex: none; }
+    #payoutBoutSelect { font-size: 14px; }
+    @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
   </style>
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.5h5V7M6 7l1 13h10l1-13M10 11v5.5M14 11v5.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  </svg>
   <div class="app">
     <div class="header-block">
       <h1>Pandem Distribution Calculator</h1>
@@ -295,21 +383,26 @@
       </div>
     </div>
 
-    <div id="dateDoneBanner" class="done-banner hidden">
-      <span id="dateDoneText" style="color:var(--warn);">This date is marked completed.</span>
-      <button type="button" class="sm" onclick="toggleCompleteSelectedDate(true)">Reopen Date</button>
-    </div>
-
     <div class="card">
-      <div class="row" style="align-items:flex-end;">
-        <div class="field" style="margin-bottom:0;flex:2;">
-          <label for="dateFilter">Bout Date</label>
-          <input id="dateFilter" type="date" onchange="onDateFilterChange()" />
+      <label for="homeDate">Bout Date</label>
+      <div class="row">
+        <div class="date-box" style="flex:2;">
+          <span id="homeDateText"></span><svg class="ico" aria-hidden="true"><use href="#i-cal"/></svg>
+          <input id="homeDate" type="date" onchange="onHomeDateChange()" />
         </div>
-        <button type="button" class="warn sm" id="completeDayBtn" onclick="toggleCompleteSelectedDate(false)" style="flex:0 0 auto;height:42px;">Complete Day</button>
+        <button type="button" class="warn" id="completeDayBtn" onclick="completeCurrentDate()" style="flex:0 0 auto;min-height:46px;">Complete Day</button>
       </div>
     </div>
 
+    <div id="dateDoneBanner" class="cycle-banner hidden">
+      <div>
+        <strong style="color:var(--warn);">Day completed</strong>
+        <div class="sub">Reopen this date to add more bouts.</div>
+      </div>
+      <button type="button" class="warn sm" onclick="reopenCurrentDate()">Reopen Date</button>
+    </div>
+
+    <div id="homeStats">
     <div class="stats">
       <div class="stat blue"><div class="k">Total Bouts</div><div class="v" id="statTotal">0</div></div>
       <div class="stat green"><div class="k">Won</div><div class="v" id="statWon">0</div></div>
@@ -317,62 +410,61 @@
     </div>
 
     <div class="summary-strip">
-      <div><div class="lbl">Day Pandem Total</div><div class="val" id="sumTotal">Rs. 0</div></div>
-      <div><div class="lbl">Prize Won</div><div class="val win" id="sumPrize">Rs. 0</div></div>
-      <div><div class="lbl">Losses</div><div class="val loss" id="sumLoss">Rs. 0</div></div>
+      <div><div class="lbl">Day Total</div><div class="val" id="sumTotal">₹0</div></div>
+      <div><div class="lbl">Prize Won</div><div class="val win" id="sumPrize">₹0</div></div>
+      <div><div class="lbl">Losses</div><div class="val loss" id="sumLoss">₹0</div></div>
+    </div>
+
     </div>
 
     <div id="step1" class="card">
       <h2 style="margin:0 0 12px;font-size:17px;">1. Pandem &amp; Commission Setup</h2>
 
       <div class="field">
-        <label for="boutDate">Bout Date</label>
-        <input id="boutDate" type="date" />
+        <label for="kodiRangu">Kodi Rangu (optional)</label>
+        <input id="kodiRangu" type="text" placeholder="e.g., Deega, Kaki" autocomplete="off" />
       </div>
 
       <div class="field">
-        <label for="kodiRangu">Kodi Rangu (Optional)</label>
-        <input id="kodiRangu" type="text" placeholder="e.g., Deega, Kaki" />
+        <label for="pandemTotal">Pandem Total</label>
+        <div class="affix"><input id="pandemTotal" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="e.g., 50000" oninput="sanitizeInt(this);updateSetupPreview();" /><span>₹</span></div>
       </div>
 
       <div class="field">
-        <label for="pandemTotal">Pandem Total (Mandatory, integer only)</label>
-        <input id="pandemTotal" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="e.g., 50000" oninput="sanitizeInt(this);" />
+        <label for="bariDeclared">Bari Declared Amount (optional)</label>
+        <div class="affix"><input id="bariDeclared" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="Same as Pandem Total" oninput="sanitizeInt(this);updateSetupPreview();" /><span>₹</span></div>
       </div>
 
-      <div class="field">
-        <label for="bariDeclared">Bari Declared Amount (Optional, defaults to Pandem Total)</label>
-        <input id="bariDeclared" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="e.g., 40000 (leave blank if same)" oninput="sanitizeInt(this);" />
+      <div class="pair field">
+        <div>
+          <label for="bariMode">Bari type</label>
+          <select id="bariMode" onchange="updateSetupPreview()">
+            <option value="pct">Percentage</option>
+            <option value="fixed">Fixed Amount</option>
+          </select>
+        </div>
+        <div>
+          <label for="bariVal">Bari commission</label>
+          <div class="affix"><input id="bariVal" type="text" inputmode="numeric" pattern="[0-9]*" value="10" oninput="sanitizeInt(this);updateSetupPreview();" /><span id="bariUnit">%</span></div>
+        </div>
       </div>
-
-      <div class="field">
-        <label for="bariMode">Bari</label>
-        <select id="bariMode">
-          <option value="pct">Percentage</option>
-          <option value="fixed">Fixed Amount</option>
-        </select>
+      <div class="pair field">
+        <div>
+          <label for="kattiMode">Katti type</label>
+          <select id="kattiMode" onchange="updateSetupPreview()">
+            <option value="pct">Percentage</option>
+            <option value="fixed">Fixed Amount</option>
+          </select>
+        </div>
+        <div>
+          <label for="kattiVal">Katti commission</label>
+          <div class="affix"><input id="kattiVal" type="text" inputmode="numeric" pattern="[0-9]*" value="10" oninput="sanitizeInt(this);updateSetupPreview();" /><span id="kattiUnit">%</span></div>
+        </div>
       </div>
-
-      <div class="field">
-        <label for="bariVal">Bari Commission (Mandatory, integer only)</label>
-        <input id="bariVal" type="text" inputmode="numeric" pattern="[0-9]*" value="10" oninput="sanitizeInt(this);" />
-      </div>
-
-      <div class="field">
-        <label for="kattiMode">Katti</label>
-        <select id="kattiMode">
-          <option value="pct">Percentage</option>
-          <option value="fixed">Fixed Amount</option>
-        </select>
-      </div>
-
-      <div class="field">
-        <label for="kattiVal">Katti Commission (Mandatory, integer only)</label>
-        <input id="kattiVal" type="text" inputmode="numeric" pattern="[0-9]*" value="10" oninput="sanitizeInt(this);" />
-      </div>
+      <div id="setupPreview" class="preview" aria-live="polite"></div>
 
       <div class="row">
-        <button type="button" onclick="resetSetup()">Clear</button>
+        <button type="button" onclick="clearSetup()">Clear</button>
         <button type="button" class="primary" onclick="goStep2()">Next</button>
       </div>
     </div>
@@ -394,9 +486,10 @@
         <button type="button" class="warn" onclick="freezeToSavedBouts()">Save (Freeze)</button>
       </div>
 
+      <div id="settleHint" class="hint" aria-live="polite"></div>
       <div class="row">
-        <button type="button" class="win" onclick="saveBout('WIN')">Settle WIN</button>
-        <button type="button" class="loss" onclick="saveBout('LOSS')">Settle LOSS</button>
+        <button type="button" class="win" id="settleWinBtn" onclick="saveBout('WIN')">Settle WIN</button>
+        <button type="button" class="loss" id="settleLossBtn" onclick="saveBout('LOSS')">Settle LOSS</button>
       </div>
     </div>
 
@@ -411,13 +504,13 @@
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;">
         <h2 style="margin:0;font-size:17px;">Recorded Bouts</h2>
-        <button type="button" class="sm" onclick="copyWhatsAppSummary()">Copy WA Summary</button>
+        <button type="button" class="sm" id="homeCopyBtn" onclick="copyWhatsAppSummary()">Copy WA Summary</button>
       </div>
       <div id="boutHistory"></div>
     </div>
   </div>
 
-  <!-- Results by Bout Date Modal -->
+  <!-- Results by Date Modal -->
   <div id="resultsModal" class="modal-backdrop">
     <div class="modal-box">
       <div class="modal-head">
@@ -426,11 +519,14 @@
       </div>
 
       <div class="field">
-        <label for="resultsDatePicker">Pick Bout Date</label>
-        <input id="resultsDatePicker" type="date" onchange="renderResultsForDate(this.value)" />
+        <label for="resultsDatePicker">Bout Date</label>
+        <div class="date-box">
+          <span id="resultsDateText"></span><svg class="ico" aria-hidden="true"><use href="#i-cal"/></svg>
+          <input id="resultsDatePicker" type="date" onchange="renderResultsForDate(this.value)" />
+        </div>
       </div>
 
-      <div class="sub" style="margin-bottom:6px;">Recorded Bout Dates</div>
+      <div class="sub" style="margin-bottom:6px;">Recorded Dates</div>
       <div id="resultsDateChips" class="chip-list" style="margin-top:0;margin-bottom:14px;"></div>
 
       <div class="stats">
@@ -440,18 +536,31 @@
       </div>
 
       <div class="summary-strip">
-        <div><div class="lbl">Day Pandem Total</div><div class="val" id="resSumTotal">Rs. 0</div></div>
-        <div><div class="lbl">Prize Won</div><div class="val win" id="resSumPrize">Rs. 0</div></div>
-        <div><div class="lbl">Losses</div><div class="val loss" id="resSumLoss">Rs. 0</div></div>
+        <div><div class="lbl">Day Total</div><div class="val" id="resSumTotal">₹0</div></div>
+        <div><div class="lbl">Prize Won</div><div class="val win" id="resSumPrize">₹0</div></div>
+        <div><div class="lbl">Losses</div><div class="val loss" id="resSumLoss">₹0</div></div>
       </div>
 
-      <div class="row" style="margin-bottom:12px;">
+      <div class="row" id="resCopyRow" style="margin-bottom:12px;">
         <button type="button" class="sm" onclick="copySelectedDateSummary()">Copy Date Summary</button>
       </div>
 
       <div id="resultsBoutList"></div>
     </div>
   </div>
+
+  <!-- Confirm sheet + toast -->
+  <div id="askSheet" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="askTitle">
+    <div class="modal-box">
+      <div id="askTitle"></div>
+      <div id="askBody"></div>
+      <div class="row">
+        <button type="button" onclick="answerAsk(false)">Cancel</button>
+        <button type="button" id="askOk" onclick="answerAsk(true)">OK</button>
+      </div>
+    </div>
+  </div>
+  <div id="toast" role="status"></div>
 
   <!-- Undo Toast -->
   <div id="undoToast" class="undo-toast">
@@ -470,7 +579,7 @@
         <input id="quickMemberInput" type="text" placeholder="Enter member name" onkeydown="if(event.key==='Enter')addSavedMember();" />
         <button type="button" class="primary" onclick="addSavedMember()">Add</button>
       </div>
-      <div class="sub">Saved names appear in Screen 2 searchable dropdown. Custom names typed in Screen 2 are also auto-saved.</div>
+      <div class="sub">Saved names appear as suggestions when you add stakes. New names you type there are saved too.</div>
       <div id="savedMemberChips" class="chip-list"></div>
     </div>
   </div>
@@ -501,8 +610,8 @@
         <button type="button" class="sm" onclick="closeModal('payoutsModal')">Close</button>
       </div>
       <div class="row" style="margin-bottom:10px;">
-        <select id="payoutBoutSelect" onchange="renderPayoutsTable()"></select>
-        <select id="payoutRoundStep" onchange="renderPayoutsTable()">
+        <select id="payoutBoutSelect" onchange="onPayoutBoutChange()" aria-label="Bout" style="flex-basis:100%;"></select>
+        <select id="payoutRoundStep" aria-label="Rounding" onchange="renderPayoutsTable()">
           <option value="1">Exact (No Round)</option>
           <option value="10">Round to 10</option>
           <option value="50">Round to 50</option>
@@ -551,16 +660,20 @@
     const BOUTS_KEY = "kodi_pandem_bouts_v1";
     const MEMBERS_KEY = "kodi_pandem_members_v1";
     const SAVED_BOUTS_KEY = "kodi_pandem_saved_bouts_v1";
+    const COMPLETED_DAYS_KEY = "kodi_pandem_completed_days_v1"; // older builds
     const COMPLETED_DATES_KEY = "kodi_pandem_completed_dates_v1";
 
     let bouts = loadJson(BOUTS_KEY, []);
     let savedBouts = loadJson(SAVED_BOUTS_KEY, []);
-    let completedDates = loadJson(COMPLETED_DATES_KEY, []);
+    let completedDates = loadJson(COMPLETED_DATES_KEY, loadJson(COMPLETED_DAYS_KEY, [])).filter(isDateKey);
     let savedMembers = loadJson(MEMBERS_KEY, []).filter((m) => String(m).trim().toLowerCase() !== "self");
     let draft = null;
     let lastDeleted = null;
     let undoTimer = null;
     let activeResultsDate = "";
+    let homeDate = toLocalDateKey(Date.now());
+    let askResolve = null;
+    let toastTimer = null;
 
     function loadJson(key, fallback) {
       try {
@@ -584,6 +697,52 @@
       try { localStorage.setItem(COMPLETED_DATES_KEY, JSON.stringify(completedDates)); } catch {}
     }
 
+    function isDateKey(v) {
+      return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+    }
+
+    // 125000 -> ₹1,25,000
+    function money(n) {
+      return "₹" + (Number(n) || 0).toLocaleString("en-IN");
+    }
+
+    // 2026-12-29 -> 29 Dec 2026
+    function fmtDate(dk, opts = { day: "numeric", month: "short", year: "numeric" }) {
+      if (!isDateKey(dk)) return "-";
+      const [y, m, d] = dk.split("-").map(Number);
+      return new Date(y, m - 1, d).toLocaleDateString("en-GB", opts);
+    }
+
+    function icon(name) {
+      return `<svg class="ico" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+    }
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("open");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("open"), 3000);
+    }
+
+    function ask({ title, html = "", ok = "OK", cls = "primary" }) {
+      if (askResolve) askResolve(false);
+      document.getElementById("askTitle").textContent = title;
+      document.getElementById("askBody").innerHTML = html;
+      const btn = document.getElementById("askOk");
+      btn.textContent = ok;
+      btn.className = cls;
+      openModal("askSheet");
+      return new Promise((resolve) => { askResolve = resolve; });
+    }
+
+    function answerAsk(val) {
+      closeModal("askSheet");
+      const r = askResolve;
+      askResolve = null;
+      if (r) r(val);
+    }
+
     function saveMembersList() {
       try { localStorage.setItem(MEMBERS_KEY, JSON.stringify(savedMembers)); } catch {}
     }
@@ -597,7 +756,8 @@
         .replace(/&/g, "&amp;")
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
     }
 
     function toLocalDateKey(ts) {
@@ -610,7 +770,7 @@
     }
 
     function getBoutDateKey(b) {
-      if (b && typeof b.dateKey === "string" && /^\d{4}-\d{2}-\d{2}$/.test(b.dateKey)) {
+      if (b && isDateKey(b.dateKey)) {
         return b.dateKey;
       }
       const fallbackTs = (b && (b.settledAt || Number(b.id))) || Date.now();
@@ -626,7 +786,7 @@
     function formatDateTime(ts) {
       if (!ts) return "-";
       const d = new Date(ts);
-      return `${d.toLocaleDateString()} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+      return `${fmtDate(toLocalDateKey(ts))}, ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
     }
 
     function openModal(id) {
@@ -637,41 +797,53 @@
       document.getElementById(id).classList.remove("open");
     }
 
-    function getSelectedBoutDate() {
-      return document.getElementById("dateFilter").value || toLocalDateKey(Date.now());
-    }
 
-    function onDateFilterChange() {
-      const dk = getSelectedBoutDate();
-      document.getElementById("boutDate").value = dk;
-      syncDateDoneBanner(dk);
+    function setHomeDate(dk) {
+      homeDate = isDateKey(dk) ? dk : toLocalDateKey(Date.now());
+      document.getElementById("homeDate").value = homeDate;
+      document.getElementById("homeDateText").textContent = fmtDate(homeDate);
       renderAll();
     }
 
-    function syncDateDoneBanner(dk) {
-      const isDone = completedDates.includes(dk);
-      document.getElementById("dateDoneBanner").classList.toggle("hidden", !isDone);
-      document.getElementById("dateDoneText").textContent = `${dk} is marked completed.`;
-      const btn = document.getElementById("completeDayBtn");
-      btn.textContent = isDone ? "Completed" : "Complete Day";
-      btn.disabled = isDone;
-    }
-
-    function toggleCompleteSelectedDate(reopen) {
-      const dk = getSelectedBoutDate();
-      if (!dk) return;
-      if (reopen) {
-        completedDates = completedDates.filter((d) => d !== dk);
-        saveCompletedDates();
-        syncDateDoneBanner(dk);
+    function onHomeDateChange() {
+      const next = document.getElementById("homeDate").value;
+      if (draft && completedDates.includes(next)) {
+        toast(`${fmtDate(next)} is completed. Reopen it first.`);
+        setHomeDate(homeDate);
         return;
       }
-      if (!confirm(`Mark ${dk} as completed? You can still view or reopen it in Results.`)) return;
-      if (!completedDates.includes(dk)) {
-        completedDates.push(dk);
-        saveCompletedDates();
+      setHomeDate(next);
+      if (draft) {
+        draft.dateKey = homeDate;
+        updateStep2Banner();
       }
-      syncDateDoneBanner(dk);
+    }
+
+    async function completeCurrentDate() {
+      const dk = homeDate;
+      if (completedDates.includes(dk)) return;
+      const frozen = savedBouts.filter((s) => getDraftDateKey(s) === dk).length;
+      const ok = await ask({
+        title: `Complete ${fmtDate(dk)}?`,
+        html: `${frozen ? `<div class="c-warn">${frozen} frozen bout(s) on this date are not settled yet.</div>` : ""}No new bouts can be added until you reopen it. All results stay available.`,
+        ok: "Complete Day",
+        cls: "warn"
+      });
+      if (!ok) return;
+      completedDates.push(dk);
+      saveCompletedDates();
+      renderAll();
+    }
+
+    function reopenCurrentDate() {
+      completedDates = completedDates.filter((d) => d !== homeDate);
+      saveCompletedDates();
+      renderAll();
+      toast(`${fmtDate(homeDate)} reopened`);
+    }
+
+    function getDraftDateKey(d) {
+      return isDateKey(d.dateKey) ? d.dateKey : toLocalDateKey(d.frozenAt || Number(d.id));
     }
 
     function registerMemberName(name) {
@@ -716,7 +888,7 @@
       wrap.innerHTML = savedMembers.map((m) => `
         <span class="chip">
           <span>${escapeHtml(m)}</span>
-          <button type="button" class="icon-btn" onclick="removeSavedMember('${escapeHtml(m)}')">x</button>
+          <button type="button" class="icon-btn" aria-label="Remove ${escapeHtml(m)}" data-name="${escapeHtml(m)}" onclick="removeSavedMember(this.dataset.name)">${icon("x")}</button>
         </span>
       `).join("");
     }
@@ -754,6 +926,7 @@
             input.value = opt.dataset.name;
             menu.classList.remove("open");
             refreshAllPickerMenus();
+            updateStep2Banner();
           });
         });
       }
@@ -825,35 +998,19 @@
 
     function openAllMembersModal() {
       const rows = computeMemberLedger();
-      const body = document.getElementById("memberLedgerBody");
-      if (!rows.length) {
-        body.innerHTML = `<div class="sub">No members recorded yet.</div>`;
-      } else {
-        body.innerHTML = `
-          <table>
-            <thead>
-              <tr>
-                <th>Member</th>
-                <th>Invested</th>
-                <th>Won</th>
-                <th>Deductions</th>
-                <th>Total Loss</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${rows.map((r) => `
-                <tr>
-                  <td><span class="member-link" onclick="showMemberDetail('${escapeHtml(r.name)}')">${escapeHtml(r.name)}</span></td>
-                  <td>Rs. ${r.invested}</td>
-                  <td class="pos">Rs. ${r.won}</td>
-                  <td>Rs. ${r.deductions}</td>
-                  <td class="neg">Rs. ${r.lost}</td>
-                </tr>
-              `).join("")}
-            </tbody>
-          </table>
-        `;
-      }
+      document.getElementById("memberLedgerBody").innerHTML = !rows.length
+        ? `<div class="empty">No members recorded yet.</div>`
+        : rows.map((r) => `
+          <div class="led" data-name="${escapeHtml(r.name)}" onclick="showMemberDetail(this.dataset.name)">
+            <div class="led-name"><span>${escapeHtml(r.name)}</span>${icon("next")}</div>
+            <div class="led-grid">
+              <div>Invested<b>${money(r.invested)}</b></div>
+              <div>Won<b class="pos">${money(r.won)}</b></div>
+              <div>Deductions<b>${money(r.deductions)}</b></div>
+              <div>Total Loss<b class="neg">${money(r.lost)}</b></div>
+            </div>
+          </div>
+        `).join("");
       openModal("allMembersModal");
     }
 
@@ -890,10 +1047,10 @@
         </div>
         <h3 style="margin:0 0 10px;">${escapeHtml(memberName)}</h3>
         <div class="detail-kv"><span>Bouts Participated</span><strong>${count}</strong></div>
-        <div class="detail-kv"><span>Total Invested</span><strong>Rs. ${invested}</strong></div>
-        <div class="detail-kv"><span>Total Prize / Payout Won</span><strong class="pos">Rs. ${won}</strong></div>
-        <div class="detail-kv"><span>Bari &amp; Katti Deductions</span><strong>Rs. ${deductions}</strong></div>
-        <div class="detail-kv"><span>Total Loss</span><strong class="neg">Rs. ${lost}</strong></div>
+        <div class="detail-kv"><span>Total Invested</span><strong>${money(invested)}</strong></div>
+        <div class="detail-kv"><span>Total Prize / Payout Won</span><strong class="pos">${money(won)}</strong></div>
+        <div class="detail-kv"><span>Bari &amp; Katti Deductions</span><strong>${money(deductions)}</strong></div>
+        <div class="detail-kv"><span>Total Loss</span><strong class="neg">${money(lost)}</strong></div>
       `;
     }
 
@@ -902,38 +1059,46 @@
       const area = document.getElementById("backupJsonArea");
       area.value = payload;
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(payload).catch(() => {});
+        navigator.clipboard.writeText(payload).then(() => toast("Backup copied")).catch(() => {});
       }
     }
 
-    function importBackupJson() {
+    async function importBackupJson() {
       const raw = document.getElementById("backupJsonArea").value.trim();
-      if (!raw) return;
-      try {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed.bouts)) { bouts = parsed.bouts; saveBouts(); }
-        if (Array.isArray(parsed.savedBouts)) { savedBouts = parsed.savedBouts; saveSavedBouts(); }
-        if (Array.isArray(parsed.completedDates)) { completedDates = parsed.completedDates; saveCompletedDates(); }
-        if (Array.isArray(parsed.savedMembers)) {
-          savedMembers = parsed.savedMembers.filter((m) => String(m).trim().toLowerCase() !== "self");
-          saveMembersList();
-        }
-        syncDateDoneBanner(getSelectedBoutDate());
-        renderAll();
-        openAllMembersModal();
-        alert("Backup restored.");
-      } catch {
-        alert("Invalid JSON backup.");
+      if (!raw) { toast("Paste your backup JSON first."); return; }
+      let parsed = null;
+      try { parsed = JSON.parse(raw); } catch {}
+      if (!parsed || !Array.isArray(parsed.bouts)) { toast("Invalid JSON backup."); return; }
+      const ok = await ask({
+        title: "Restore this backup?",
+        html: `It has ${parsed.bouts.length} bout(s). This replaces the ${bouts.length} bout(s) in the app now.`,
+        ok: "Restore",
+        cls: "warn"
+      });
+      if (!ok) return;
+      bouts = parsed.bouts;
+      saveBouts();
+      if (Array.isArray(parsed.savedBouts)) { savedBouts = parsed.savedBouts; saveSavedBouts(); }
+      const done = parsed.completedDates || parsed.completedDays;
+      if (Array.isArray(done)) { completedDates = done.filter(isDateKey); saveCompletedDates(); }
+      if (Array.isArray(parsed.savedMembers)) {
+        savedMembers = parsed.savedMembers.filter((m) => String(m).trim().toLowerCase() !== "self");
+        saveMembersList();
       }
+      renderSavedBouts();
+      renderAll();
+      openAllMembersModal();
+      toast("Backup restored");
     }
 
     function showStep(n) {
-      document.getElementById("step1").classList.toggle("hidden", n !== 1);
       document.getElementById("step2").classList.toggle("hidden", n !== 2);
+      document.getElementById("homeStats").classList.toggle("hidden", n === 2);
+      document.getElementById("completeDayBtn").classList.toggle("hidden", n === 2);
+      document.getElementById("step1").classList.toggle("hidden", n !== 1 || completedDates.includes(homeDate));
     }
 
     function resetSetup() {
-      document.getElementById("boutDate").value = getSelectedBoutDate();
       document.getElementById("kodiRangu").value = "";
       document.getElementById("pandemTotal").value = "";
       document.getElementById("bariDeclared").value = "";
@@ -941,6 +1106,41 @@
       document.getElementById("bariVal").value = "10";
       document.getElementById("kattiMode").value = "pct";
       document.getElementById("kattiVal").value = "10";
+      updateSetupPreview();
+    }
+
+    function clearSetup() {
+      draft = null;
+      resetSetup();
+    }
+
+    function readSetup() {
+      const num = (id) => Number(document.getElementById(id).value) || 0;
+      return {
+        rangu: document.getElementById("kodiRangu").value.trim(),
+        pandemTotal: num("pandemTotal"),
+        bariDeclared: num("bariDeclared"),
+        bariMode: document.getElementById("bariMode").value,
+        bariVal: num("bariVal"),
+        kattiMode: document.getElementById("kattiMode").value,
+        kattiVal: num("kattiVal")
+      };
+    }
+
+    function updateSetupPreview() {
+      const setup = readSetup();
+      document.getElementById("bariUnit").textContent = setup.bariMode === "pct" ? "%" : "₹";
+      document.getElementById("kattiUnit").textContent = setup.kattiMode === "pct" ? "%" : "₹";
+      const calc = computePoolBreakdown(setup);
+      const over = calc.total > 0 && calc.totalDeductions > calc.total;
+      document.getElementById("setupPreview").innerHTML = calc.total <= 0
+        ? `<span class="sub">Enter the Pandem Total to see the prize pool.</span>`
+        : `
+          <div class="kv"><span>Bari cut</span><span>− ${money(calc.bariCut)}</span></div>
+          <div class="kv"><span>Katti cut</span><span>− ${money(calc.kattiCut)}</span></div>
+          <div class="kv big"><span>Prize pool if WIN</span><span class="pos">${money(calc.prizePool)}</span></div>
+          ${over ? `<div class="c-bad">Commissions are more than the Pandem Total.</div>` : ""}
+        `;
     }
 
     function addMemberRow(name = "", stake = "") {
@@ -949,11 +1149,11 @@
       row.className = "member-row";
       row.innerHTML = `
         <div class="picker-wrap">
-          <input type="text" class="m-name" placeholder="Search or type member" value="${escapeHtml(name)}" autocomplete="off" />
+          <input type="text" class="m-name" placeholder="Member name" aria-label="Member name" value="${escapeHtml(name)}" autocomplete="off" />
           <div class="picker-menu"></div>
         </div>
-        <input type="text" class="m-stake" inputmode="numeric" placeholder="Stake" value="${escapeHtml(stake)}" oninput="sanitizeInt(this);updateStep2Banner();" />
-        <button type="button" class="remove-row-btn">X</button>
+        <input type="text" class="m-stake" inputmode="numeric" placeholder="Stake ₹" aria-label="Stake" value="${escapeHtml(stake)}" oninput="sanitizeInt(this);updateStep2Banner();" />
+        <button type="button" class="remove-row-btn" aria-label="Remove member">${icon("x")}</button>
       `;
 
       const nameInput = row.querySelector(".m-name");
@@ -961,7 +1161,7 @@
         document.querySelectorAll(".picker-menu.open").forEach((m) => m.classList.remove("open"));
         renderPickerMenu(nameInput);
       });
-      nameInput.addEventListener("input", () => renderPickerMenu(nameInput));
+      nameInput.addEventListener("input", () => { renderPickerMenu(nameInput); updateStep2Banner(); });
       nameInput.addEventListener("blur", () => {
         setTimeout(() => {
           row.querySelector(".picker-menu").classList.remove("open");
@@ -979,12 +1179,29 @@
       updateStep2Banner();
     }
 
+    // Completely blank rows are ignored.
     function collectRowsFromDom() {
-      const rows = Array.from(document.querySelectorAll("#membersList .member-row"));
-      return rows.map((r, idx) => ({
-        name: r.querySelector(".m-name").value.trim() || `Member ${idx + 1}`,
-        stake: Number(r.querySelector(".m-stake").value) || 0
-      }));
+      return Array.from(document.querySelectorAll("#membersList .member-row"))
+        .map((r) => ({
+          name: r.querySelector(".m-name").value.trim(),
+          stake: Number(r.querySelector(".m-stake").value) || 0
+        }))
+        .filter((r) => r.name || r.stake > 0);
+    }
+
+    // Returns "" when the bout can be settled, otherwise what is missing.
+    function getSettleBlocker(rows) {
+      const diff = draft.pandemTotal - rows.reduce((sum, r) => sum + r.stake, 0);
+      if (diff > 0) return `Add ${money(diff)} more in stakes to settle`;
+      if (diff < 0) return `Reduce stakes by ${money(-diff)} to settle`;
+      const seen = new Set();
+      for (const r of rows) {
+        if (!r.name) return "Enter a name for every stake";
+        if (r.stake <= 0) return `Enter a stake for ${r.name}`;
+        if (seen.has(r.name.toLowerCase())) return `${r.name} is added twice`;
+        seen.add(r.name.toLowerCase());
+      }
+      return "";
     }
 
     function updateStep2Banner() {
@@ -993,16 +1210,22 @@
       const rows = collectRowsFromDom();
       const allocated = rows.reduce((sum, r) => sum + r.stake, 0);
       const diff = draft.pandemTotal - allocated;
-      const statusText = diff === 0
-        ? `<span class="pos">Balanced (0 remaining)</span>`
-        : diff > 0
-          ? `<span class="pill-pending">Remaining: Rs. ${diff}</span>`
-          : `<span class="neg">Over by Rs. ${Math.abs(diff)}</span>`;
+      const cls = diff === 0 ? "ok" : diff > 0 ? "warn" : "bad";
+      const pct = Math.min(100, (allocated / draft.pandemTotal) * 100);
 
       document.getElementById("step2StakeBanner").innerHTML = `
-        <div><strong>Date:</strong> ${escapeHtml(draft.dateKey)} &nbsp;|&nbsp; <strong>Pandem Total:</strong> Rs. ${draft.pandemTotal} &nbsp;|&nbsp; <strong>Bari Base:</strong> Rs. ${calc.base}</div>
-        <div><strong>Prize Pool (if WIN):</strong> <span class="pos">Rs. ${calc.prizePool}</span> &nbsp;|&nbsp; <strong>Allocated:</strong> Rs. ${allocated} (${statusText})</div>
+        <div class="kv"><span>${escapeHtml(draft.rangu || "No Rangu")}</span><span>${fmtDate(draft.dateKey)}</span></div>
+        <div class="kv"><span>Pandem Total</span><strong>${money(calc.total)}</strong></div>
+        <div class="kv"><span>Bari Base</span><strong>${money(calc.base)}</strong></div>
+        <div class="kv"><span>Prize pool if WIN</span><strong class="pos">${money(calc.prizePool)}</strong></div>
+        <div class="remain c-${cls}"><span>${diff === 0 ? "Balanced" : diff > 0 ? "Remaining" : "Over by"}</span><b>${money(Math.abs(diff))}</b></div>
+        <div class="bar ${cls}"><i style="width:${pct}%"></i></div>
+        <div class="sub">${money(allocated)} of ${money(draft.pandemTotal)} allocated</div>
       `;
+      const blocker = getSettleBlocker(rows);
+      document.getElementById("settleHint").textContent = blocker || "Ready to settle";
+      document.getElementById("settleWinBtn").disabled = !!blocker;
+      document.getElementById("settleLossBtn").disabled = !!blocker;
     }
 
     function fillRemainingStake() {
@@ -1017,27 +1240,25 @@
 
     function goStep2(existingDraft = null) {
       if (existingDraft) {
-        draft = { ...existingDraft, dateKey: existingDraft.dateKey || getBoutDateKey(existingDraft) };
+        draft = { ...existingDraft };
       } else {
-        const pandemTotal = Number(document.getElementById("pandemTotal").value) || 0;
-        if (pandemTotal <= 0) {
-          alert("Please enter a valid Pandem Total.");
+        const setup = readSetup();
+        if (setup.pandemTotal <= 0) {
+          toast("Enter the Pandem Total.");
           return;
         }
-        const chosenDate = document.getElementById("boutDate").value || getSelectedBoutDate();
-        document.getElementById("dateFilter").value = chosenDate;
-        syncDateDoneBanner(chosenDate);
-
+        if (!document.getElementById("bariVal").value || !document.getElementById("kattiVal").value) {
+          toast("Enter both commissions (0 is allowed).");
+          return;
+        }
+        if (computePoolBreakdown(setup).totalDeductions > setup.pandemTotal) {
+          toast("Commissions are more than the Pandem Total.");
+          return;
+        }
         draft = {
+          ...setup,
           id: draft && draft.id ? draft.id : String(Date.now()),
-          dateKey: chosenDate,
-          rangu: document.getElementById("kodiRangu").value.trim(),
-          pandemTotal,
-          bariDeclared: Number(document.getElementById("bariDeclared").value) || 0,
-          bariMode: document.getElementById("bariMode").value,
-          bariVal: Number(document.getElementById("bariVal").value) || 0,
-          kattiMode: document.getElementById("kattiMode").value,
-          kattiVal: Number(document.getElementById("kattiVal").value) || 0,
+          dateKey: homeDate,
           members: draft && Array.isArray(draft.members) ? draft.members : []
         };
       }
@@ -1045,18 +1266,18 @@
       const membersList = document.getElementById("membersList");
       membersList.innerHTML = "";
       if (draft.members && draft.members.length) {
-        draft.members.forEach((m) => addMemberRow(m.name, String(m.stake)));
+        draft.members.forEach((m) => addMemberRow(m.name, m.stake ? String(m.stake) : ""));
       } else {
         addMemberRow("", "");
       }
       updateStep2Banner();
       showStep(2);
+      window.scrollTo({ top: 0 });
     }
 
     function editStep1KeepDraft() {
       if (!draft) { showStep(1); return; }
       draft.members = collectRowsFromDom();
-      document.getElementById("boutDate").value = draft.dateKey || getSelectedBoutDate();
       document.getElementById("kodiRangu").value = draft.rangu || "";
       document.getElementById("pandemTotal").value = String(draft.pandemTotal || "");
       document.getElementById("bariDeclared").value = draft.bariDeclared ? String(draft.bariDeclared) : "";
@@ -1064,13 +1285,20 @@
       document.getElementById("bariVal").value = String(draft.bariVal ?? 10);
       document.getElementById("kattiMode").value = draft.kattiMode || "pct";
       document.getElementById("kattiVal").value = String(draft.kattiVal ?? 10);
+      updateSetupPreview();
       showStep(1);
     }
 
-    function confirmBackToStep1() {
-      if (!confirm("Are you sure? All details will be cleared.")) return;
-      draft = null;
-      resetSetup();
+    async function confirmBackToStep1() {
+      const frozen = draft && savedBouts.some((s) => s.id === draft.id);
+      const ok = await ask({
+        title: "Leave this bout?",
+        html: frozen ? "Changes since you last froze it will be lost. The frozen copy stays." : "All details entered for this bout will be cleared.",
+        ok: "Leave",
+        cls: "loss"
+      });
+      if (!ok) return;
+      clearSetup();
       showStep(1);
     }
 
@@ -1078,13 +1306,7 @@
       if (!draft) return;
       const rows = collectRowsFromDom();
       rows.forEach((r) => registerMemberName(r.name));
-      const frozen = {
-        ...draft,
-        id: draft.id || String(Date.now()),
-        dateKey: draft.dateKey || getSelectedBoutDate(),
-        members: rows,
-        frozenAt: Date.now()
-      };
+      const frozen = { ...draft, id: draft.id || String(Date.now()), members: rows, frozenAt: Date.now() };
       const idx = savedBouts.findIndex((s) => s.id === frozen.id);
       if (idx >= 0) savedBouts[idx] = frozen;
       else savedBouts.unshift(frozen);
@@ -1093,21 +1315,28 @@
       resetSetup();
       showStep(1);
       renderSavedBouts();
+      toast("Bout frozen");
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    function resumeSavedBout(id) {
+    // The frozen copy stays stored until the bout is settled, so closing the app loses nothing.
+    async function resumeSavedBout(id) {
       const target = savedBouts.find((s) => s.id === id);
-      if (!target) return;
-      savedBouts = savedBouts.filter((s) => s.id !== id);
-      saveSavedBouts();
-      renderSavedBouts();
-      goStep2(target);
+      if (!target || (draft && draft.id === id)) return;
+      const dk = getDraftDateKey(target);
+      if (completedDates.includes(dk)) {
+        toast(`${fmtDate(dk)} is completed. Reopen it first.`);
+        return;
+      }
+      if (draft && !(await ask({ title: "Switch bouts?", html: "The bout you are entering now is not saved and will be cleared.", ok: "Switch", cls: "loss" }))) return;
+      draft = null;
+      setHomeDate(dk);
+      goStep2({ ...target, dateKey: dk });
     }
 
-    function discardSavedBout(id, event) {
+    async function discardSavedBout(id, event) {
       if (event) event.stopPropagation();
-      if (!confirm("Discard this frozen bout?")) return;
+      if (!(await ask({ title: "Discard this frozen bout?", html: "This cannot be undone.", ok: "Discard", cls: "loss" }))) return;
       savedBouts = savedBouts.filter((s) => s.id !== id);
       saveSavedBouts();
       renderSavedBouts();
@@ -1123,53 +1352,27 @@
       }
       card.classList.remove("hidden");
       list.innerHTML = savedBouts.map((s) => {
-        const dk = getBoutDateKey(s);
-        const names = (s.members || []).map((m) => `${m.name} (${m.stake})`).join(", ");
+        const names = (s.members || []).map((m) => `${m.name || "Unnamed"} ${money(m.stake)}`).join(", ");
         return `
           <div class="saved-item" onclick="resumeSavedBout('${s.id}')">
             <div class="bout-top">
-              <span>${escapeHtml(dk)} • ${escapeHtml(s.rangu || "No Rangu")} • Rs. ${s.pandemTotal}</span>
-              <button type="button" class="icon-btn" title="Discard" onclick="discardSavedBout('${s.id}', event)">✕</button>
+              <span>${escapeHtml(s.rangu || "No Rangu")} • ${money(s.pandemTotal)}</span>
+              <button type="button" class="icon-btn" aria-label="Discard frozen bout" onclick="discardSavedBout('${s.id}', event)">${icon("x")}</button>
             </div>
-            <div class="breakdown">Frozen at ${formatTime(s.frozenAt)} ${names ? "• " + escapeHtml(names) : ""}</div>
+            <div class="breakdown">${fmtDate(getDraftDateKey(s))} • Frozen ${formatTime(s.frozenAt)} ${names ? "• " + escapeHtml(names) : ""}</div>
           </div>
         `;
       }).join("");
     }
 
     function validateAndCollectMembers() {
-      const rows = Array.from(document.querySelectorAll("#membersList .member-row"));
-      if (!rows.length) {
-        alert("Please add at least one member.");
-        return null;
-      }
-      const seenKeys = new Set();
-      const members = [];
-
-      for (let i = 0; i < rows.length; i += 1) {
-        const r = rows[i];
-        const rawName = r.querySelector(".m-name").value.trim() || `Member ${i + 1}`;
-        const key = rawName.toLowerCase();
-        if (seenKeys.has(key)) {
-          alert(`Duplicate member "${rawName}" in the same bout. Please choose a different member.`);
-          return null;
-        }
-        seenKeys.add(key);
-        const stake = Number(r.querySelector(".m-stake").value) || 0;
-        members.push({ name: rawName, stake, basePayout: 0, payout: 0, settled: false });
-      }
-
-      const stakeSum = members.reduce((acc, m) => acc + m.stake, 0);
-      if (stakeSum !== draft.pandemTotal) {
-        alert(`Stake mismatch: total members stake is Rs. ${stakeSum}, but Pandem Total is Rs. ${draft.pandemTotal}.`);
-        return null;
-      }
-
-      members.forEach((m) => registerMemberName(m.name));
-      return members;
+      const rows = collectRowsFromDom();
+      const blocker = getSettleBlocker(rows);
+      if (blocker) { toast(blocker); return null; }
+      return rows.map((r) => ({ name: r.name, stake: r.stake, basePayout: 0, payout: 0, settled: false }));
     }
 
-    function saveBout(status) {
+    async function saveBout(status) {
       if (!draft) return;
       const members = validateAndCollectMembers();
       if (!members) return;
@@ -1189,9 +1392,20 @@
         });
       }
 
-      const now = Date.now();
-      const boutDateKey = draft.dateKey || getSelectedBoutDate();
-      const bout = { ...draft, dateKey: boutDateKey, status, members, settledAt: now };
+      const isWin = status === "WIN";
+      const ok = await ask({
+        title: `Settle as ${status}?`,
+        html: `
+          <div class="kv"><span>${escapeHtml(draft.rangu || "No Rangu")}</span><span>${fmtDate(draft.dateKey)}</span></div>
+          ${memberTableHtml(members, isWin)}
+          <div class="kv big"><span>${isWin ? "Prize pool" : "Total loss"}</span><span class="${isWin ? "pos" : "neg"}">${money(isWin ? calc.prizePool : calc.total)}</span></div>`,
+        ok: `Settle ${status}`,
+        cls: isWin ? "win" : "loss"
+      });
+      if (!ok || !draft) return;
+
+      members.forEach((m) => registerMemberName(m.name));
+      const bout = { ...draft, status, members, settledAt: Date.now() };
       bouts.unshift(bout);
       saveBouts();
       savedBouts = savedBouts.filter((s) => s.id !== bout.id);
@@ -1201,6 +1415,7 @@
       showStep(1);
       renderSavedBouts();
       renderAll();
+      toast(`${bout.rangu || "Bout"} settled as ${status}`);
     }
 
     function deleteBout(id, event) {
@@ -1213,11 +1428,11 @@
       renderAll();
       if (document.getElementById("resultsModal").classList.contains("open")) {
         renderResultsChips();
-        renderResultsForDate(activeResultsDate || getSelectedBoutDate());
+        renderResultsForDate(activeResultsDate || toLocalDateKey(Date.now()));
       }
 
       lastDeleted = { bout: removed, index: idx };
-      document.getElementById("undoText").textContent = `Deleted ${getBoutDateKey(removed)} • ${removed.rangu || "No Rangu"}.`;
+      document.getElementById("undoText").textContent = `Deleted ${removed.rangu || "No Rangu"}, ${fmtDate(getBoutDateKey(removed))}.`;
       document.getElementById("undoToast").classList.add("open");
       clearTimeout(undoTimer);
       undoTimer = setTimeout(() => {
@@ -1237,7 +1452,7 @@
       renderAll();
       if (document.getElementById("resultsModal").classList.contains("open")) {
         renderResultsChips();
-        renderResultsForDate(activeResultsDate || getSelectedBoutDate());
+        renderResultsForDate(activeResultsDate || toLocalDateKey(Date.now()));
       }
     }
 
@@ -1245,14 +1460,14 @@
       const calc = computePoolBreakdown(b);
       const isWin = b.status === "WIN";
       const lines = [
-        `*Pandem Distribution — ${getBoutDateKey(b)} (${b.status})*`,
-        `Rangu: ${b.rangu || "-"} | Settled: ${formatDateTime(b.settledAt)}`,
-        `Total: Rs. ${calc.total} | Bari Base: Rs. ${calc.base}`,
-        `Bari Cut: Rs. ${calc.bariCut} | Katti Cut: Rs. ${calc.kattiCut}`,
-        `Prize Pool: Rs. ${isWin ? calc.prizePool : 0}`,
+        `*Pandem Distribution — ${fmtDate(getBoutDateKey(b))} (${b.status})*`,
+        `Rangu: ${b.rangu || "-"} | Time: ${formatTime(b.settledAt)}`,
+        `Total: ${money(calc.total)} | Bari Base: ${money(calc.base)}`,
+        `Bari Cut: ${money(calc.bariCut)} | Katti Cut: ${money(calc.kattiCut)}`,
+        `Prize Pool: ${money(isWin ? calc.prizePool : 0)}`,
         `Members:`,
         ...(b.members || []).map((m) =>
-          `- ${m.name}: Stake ${m.stake} → ${isWin ? m.payout : 0}${isWin ? (m.settled ? " [Settled]" : " [Pending]") : ""}`
+          `- ${m.name}: Stake ${money(m.stake)} | Payout ${money(isWin ? m.payout : 0)}${isWin ? (m.settled ? " [Settled]" : " [Pending]") : ""}`
         )
       ];
       return lines.join("\n");
@@ -1260,22 +1475,21 @@
 
     function copyTextToClipboard(text, msg) {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(() => alert(msg)).catch(() => prompt("Copy summary:", text));
+        navigator.clipboard.writeText(text).then(() => toast(msg)).catch(() => prompt("Copy summary:", text));
       } else {
         prompt("Copy summary:", text);
       }
     }
 
     function copyWhatsAppSummary() {
-      const dk = getSelectedBoutDate();
-      const visible = bouts.filter((b) => getBoutDateKey(b) === dk);
-      if (!visible.length) {
-        alert("No bouts to summarize for this date.");
-        return;
-      }
-      const header = `*Date Summary — ${dk} (${visible.length} bouts)*\n\n`;
-      const body = visible.map((b) => buildBoutSummaryText(b)).join("\n\n---\n\n");
-      copyTextToClipboard(header + body, "WhatsApp summary copied!");
+      copySummaryForDate(homeDate);
+    }
+
+    function copySummaryForDate(dk) {
+      const list = bouts.filter((b) => getBoutDateKey(b) === dk);
+      if (!list.length) { toast("No bouts for this date."); return; }
+      const header = `*${fmtDate(dk)} Summary (${list.length} ${list.length === 1 ? "bout" : "bouts"})*\n\n`;
+      copyTextToClipboard(header + list.map((b) => buildBoutSummaryText(b)).join("\n\n---\n\n"), "Summary copied");
     }
 
     function getRecordedDates() {
@@ -1285,10 +1499,9 @@
 
     function openResultsModal() {
       const dates = getRecordedDates();
-      const selected = getSelectedBoutDate();
-      const initial = dates.includes(selected)
-        ? selected
-        : (activeResultsDate && dates.includes(activeResultsDate) ? activeResultsDate : (dates[0] || selected));
+      const initial = activeResultsDate && dates.includes(activeResultsDate)
+        ? activeResultsDate
+        : (dates[0] || toLocalDateKey(Date.now()));
       document.getElementById("resultsDatePicker").value = initial;
       renderResultsChips();
       renderResultsForDate(initial);
@@ -1299,18 +1512,13 @@
       const dates = getRecordedDates();
       const wrap = document.getElementById("resultsDateChips");
       if (!dates.length) {
-        wrap.innerHTML = `<div class="sub">No recorded bout dates yet.</div>`;
+        wrap.innerHTML = `<div class="sub">No recorded dates yet.</div>`;
         return;
       }
       wrap.innerHTML = dates.map((dk) => {
         const count = bouts.filter((b) => getBoutDateKey(b) === dk).length;
-        const doneMark = completedDates.includes(dk) ? " ✓" : "";
-        const activeStyle = dk === activeResultsDate ? "border-color:var(--accent);color:var(--accent);" : "";
-        return `
-          <button type="button" class="sm" style="${activeStyle}" onclick="selectResultsDate('${dk}')">
-            ${escapeHtml(dk)}${doneMark} (${count})
-          </button>
-        `;
+        const done = completedDates.includes(dk) ? " ✓" : "";
+        return `<button type="button" class="sm ${dk === activeResultsDate ? "on" : ""}" onclick="selectResultsDate('${dk}')">${fmtDate(dk)}${done} (${count})</button>`;
       }).join("");
     }
 
@@ -1319,39 +1527,44 @@
       renderResultsForDate(dk);
     }
 
+    function memberTableHtml(members, isWin) {
+      return `
+        <table class="mt ${isWin ? "win" : "loss"}">
+          <thead><tr><th>Member</th><th>Stake</th><th>Payout</th></tr></thead>
+          <tbody>${(members || []).map((m) => `<tr><td>${escapeHtml(m.name)}</td><td>${money(m.stake)}</td><td>${money(isWin ? m.payout : 0)}</td></tr>`).join("")}</tbody>
+        </table>`;
+    }
+
     function renderBoutCardsHtml(list) {
-      if (!list.length) {
-        return `<div class="sub">No bouts recorded for this date.</div>`;
-      }
+      if (!list.length) return `<div class="empty">No bouts recorded for this date.</div>`;
       return list.map((b) => {
         const calc = computePoolBreakdown(b);
         const isWin = b.status === "WIN";
-        const dk = getBoutDateKey(b);
-        const membersText = (b.members || [])
-          .map((m) => `${m.name}: ${m.stake} → ${isWin ? m.payout : 0}`)
-          .join(" | ");
         return `
           <div class="bout-item ${isWin ? "win-card" : ""}" onclick="openBoutDetail('${b.id}')">
             <div class="bout-top">
-              <span>${escapeHtml(dk)} • ${escapeHtml(b.rangu || "No Rangu")}</span>
-              <div style="display:flex;align-items:center;gap:6px;">
+              <span class="bout-title">${escapeHtml(b.rangu || "No Rangu")}</span>
+              <div class="bout-side">
                 <span class="sub">${formatTime(b.settledAt)}</span>
-                <span class="${isWin ? "badge-win" : "badge-loss"}">${b.status}</span>
-                <button type="button" class="icon-btn" title="Delete" onclick="deleteBout('${b.id}', event)">🗑</button>
+                <span class="tag ${isWin ? "win" : "loss"}">${b.status}</span>
+                <button type="button" class="icon-btn" aria-label="Delete bout" onclick="deleteBout('${b.id}', event)">${icon("trash")}</button>
               </div>
             </div>
-            <div class="breakdown">
-              Total: Rs. ${calc.total} | Bari Base: Rs. ${calc.base} |
-              Prize Pool: <span class="${isWin ? "prize-text" : "badge-loss"}">Rs. ${isWin ? calc.prizePool : 0}</span>
+            <div class="bout-meta">
+              <div>Total<b>${money(calc.total)}</b></div>
+              <div>Bari Base<b>${money(calc.base)}</b></div>
+              <div>Prize Pool<b class="${isWin ? "c-ok" : "c-bad"}">${money(isWin ? calc.prizePool : 0)}</b></div>
             </div>
-            <div class="members-line ${isWin ? "win" : "loss"}">${escapeHtml(membersText)}</div>
+            ${memberTableHtml(b.members, isWin)}
           </div>
         `;
       }).join("");
     }
 
     function renderResultsForDate(dk) {
-      activeResultsDate = dk || getSelectedBoutDate();
+      activeResultsDate = dk || toLocalDateKey(Date.now());
+      document.getElementById("resultsDatePicker").value = activeResultsDate;
+      document.getElementById("resultsDateText").textContent = fmtDate(activeResultsDate);
       renderResultsChips();
       const dayBouts = bouts.filter((b) => getBoutDateKey(b) === activeResultsDate);
 
@@ -1368,22 +1581,15 @@
       document.getElementById("resTotal").textContent = String(dayBouts.length);
       document.getElementById("resWon").textContent = String(won);
       document.getElementById("resLost").textContent = String(lost);
-      document.getElementById("resSumTotal").textContent = `Rs. ${total}`;
-      document.getElementById("resSumPrize").textContent = `Rs. ${prize}`;
-      document.getElementById("resSumLoss").textContent = `Rs. ${loss}`;
+      document.getElementById("resSumTotal").textContent = `${money(total)}`;
+      document.getElementById("resSumPrize").textContent = `${money(prize)}`;
+      document.getElementById("resSumLoss").textContent = `${money(loss)}`;
       document.getElementById("resultsBoutList").innerHTML = renderBoutCardsHtml(dayBouts);
+      document.getElementById("resCopyRow").classList.toggle("hidden", !dayBouts.length);
     }
 
     function copySelectedDateSummary() {
-      const dk = activeResultsDate || document.getElementById("resultsDatePicker").value;
-      const dayBouts = bouts.filter((b) => getBoutDateKey(b) === dk);
-      if (!dayBouts.length) {
-        alert("No bouts for this date.");
-        return;
-      }
-      const header = `*Date Results — ${dk} (${dayBouts.length} bouts)*\n\n`;
-      const body = dayBouts.map((b) => buildBoutSummaryText(b)).join("\n\n---\n\n");
-      copyTextToClipboard(header + body, "Date summary copied!");
+      copySummaryForDate(activeResultsDate);
     }
 
     function openBoutDetail(id) {
@@ -1391,23 +1597,16 @@
       if (!b) return;
       const calc = computePoolBreakdown(b);
       const isWin = b.status === "WIN";
-      const dk = getBoutDateKey(b);
-      document.getElementById("detailTitle").textContent = `${dk} • ${b.rangu || "No Rangu"} (${b.status})`;
+      document.getElementById("detailTitle").textContent = `${b.rangu || "No Rangu"} (${b.status})`;
       document.getElementById("detailBody").innerHTML = `
-        <div class="detail-kv"><span>Bout Date</span><strong>${escapeHtml(dk)}</strong></div>
+        <div class="detail-kv"><span>Date</span><strong>${fmtDate(getBoutDateKey(b))}</strong></div>
         <div class="detail-kv"><span>Settled Time</span><strong>${formatDateTime(b.settledAt)}</strong></div>
-        <div class="detail-kv"><span>Pandem Total</span><strong>Rs. ${calc.total}</strong></div>
-        <div class="detail-kv"><span>Bari Declared Base</span><strong>Rs. ${calc.base}${calc.declared > 0 ? " (Declared)" : " (Same)"}</strong></div>
-        <div class="detail-kv"><span>Bari Cut</span><strong>Rs. ${calc.bariCut}</strong></div>
-        <div class="detail-kv"><span>Katti Cut</span><strong>Rs. ${calc.kattiCut}</strong></div>
-        <div class="detail-kv"><span>Prize Pool</span><strong class="${isWin ? "pos" : "neg"}">Rs. ${isWin ? calc.prizePool : 0}</strong></div>
-        <div style="margin-top:10px;font-size:13px;color:var(--muted);">Members</div>
-        ${(b.members || []).map((m) => `
-          <div class="detail-kv">
-            <span class="${isWin ? "pos" : "neg"}">${escapeHtml(m.name)} (Stake: Rs. ${m.stake})</span>
-            <strong class="${isWin ? "pos" : "neg"}">${isWin ? "Rs. " + m.payout : "Rs. 0"}</strong>
-          </div>
-        `).join("")}
+        <div class="detail-kv"><span>Pandem Total</span><strong>${money(calc.total)}</strong></div>
+        <div class="detail-kv"><span>Bari Declared Base</span><strong>${money(calc.base)}${calc.declared > 0 ? " (Declared)" : " (Same)"}</strong></div>
+        <div class="detail-kv"><span>Bari Cut</span><strong>${money(calc.bariCut)}</strong></div>
+        <div class="detail-kv"><span>Katti Cut</span><strong>${money(calc.kattiCut)}</strong></div>
+        <div class="detail-kv"><span>Prize Pool</span><strong class="${isWin ? "pos" : "neg"}">${money(isWin ? calc.prizePool : 0)}</strong></div>
+        <div style="margin-top:12px;">${memberTableHtml(b.members, isWin)}</div>
       `;
       document.getElementById("detailWaBtn").onclick = () => copyTextToClipboard(buildBoutSummaryText(b), "Bout summary copied!");
       document.getElementById("detailShareBtn").onclick = () => exportReceiptImage(b);
@@ -1426,10 +1625,28 @@
         return;
       }
       sel.innerHTML = winBouts.map((b) =>
-        `<option value="${b.id}">${escapeHtml(getBoutDateKey(b))} • ${escapeHtml(b.rangu || "No Rangu")} (Rs. ${computePoolBreakdown(b).prizePool})</option>`
+        `<option value="${b.id}">${fmtDate(getBoutDateKey(b))} • ${escapeHtml(b.rangu || "No Rangu")} (${money(computePoolBreakdown(b).prizePool)})</option>`
       ).join("");
-      renderPayoutsTable();
+      onPayoutBoutChange();
       openModal("payoutsModal");
+    }
+
+    // Show the rounding this bout was actually distributed with.
+    function onPayoutBoutChange() {
+      const bout = bouts.find((b) => b.id === document.getElementById("payoutBoutSelect").value);
+      if (!bout) return;
+      const step = [1, 10, 50, 100].find((st) =>
+        computeRoundedPayouts(bout, st).every((v, i) => v === Number(bout.members[i].payout)));
+      document.getElementById("payoutRoundStep").value = String(step || 1);
+      renderPayoutsTable();
+    }
+
+    function applyRounding(bout) {
+      const rounded = computeRoundedPayouts(bout, Number(document.getElementById("payoutRoundStep").value) || 1);
+      bout.members.forEach((m, idx) => {
+        if (typeof m.basePayout !== "number") m.basePayout = Number(m.payout) || 0;
+        m.payout = rounded[idx];
+      });
     }
 
     function getBasePayout(bout, member) {
@@ -1450,35 +1667,34 @@
     }
 
     function distributePayouts() {
-      const id = document.getElementById("payoutBoutSelect").value;
-      const bout = bouts.find((b) => b.id === id);
+      const bout = bouts.find((b) => b.id === document.getElementById("payoutBoutSelect").value);
       if (!bout) return;
-      const step = Number(document.getElementById("payoutRoundStep").value) || 1;
-      const rounded = computeRoundedPayouts(bout, step);
-      bout.members.forEach((m, idx) => {
-        if (typeof m.basePayout !== "number") m.basePayout = Number(m.payout) || 0;
-        m.payout = rounded[idx];
-      });
+      applyRounding(bout);
       saveBouts();
       renderPayoutsTable();
       renderAll();
+      toast("Payouts saved");
     }
 
     function toggleMemberSettled(boutId, idx) {
       const bout = bouts.find((b) => b.id === boutId);
       if (!bout || !bout.members[idx]) return;
+      applyRounding(bout);
       bout.members[idx].settled = !bout.members[idx].settled;
       saveBouts();
       renderPayoutsTable();
+      renderAll();
     }
 
     function markAllSettled(val) {
       const id = document.getElementById("payoutBoutSelect").value;
       const bout = bouts.find((b) => b.id === id);
       if (!bout) return;
+      applyRounding(bout);
       (bout.members || []).forEach((m) => { m.settled = val; });
       saveBouts();
       renderPayoutsTable();
+      renderAll();
     }
 
     function renderPayoutsTable() {
@@ -1489,13 +1705,18 @@
       const step = Number(document.getElementById("payoutRoundStep").value) || 1;
       const preview = computeRoundedPayouts(bout, step);
       const members = bout.members || [];
+      const anySettled = members.some((m) => m.settled);
+      document.getElementById("payoutRoundStep").disabled = anySettled;
 
       const settledSum = members.reduce((sum, m, idx) => sum + (m.settled ? preview[idx] : 0), 0);
       const remainingCash = Math.max(0, calc.prizePool - settledSum);
 
       document.getElementById("payoutSummary").innerHTML = `
-        <div><strong>Prize Pool:</strong> Rs. ${calc.prizePool} &nbsp;|&nbsp; <strong>Settled:</strong> <span class="pos">Rs. ${settledSum}</span></div>
-        <div><strong>Distributor Cash Remaining:</strong> <span class="pill-pending">Rs. ${remainingCash}</span></div>
+        <div class="kv"><span>Prize Pool</span><strong>${money(calc.prizePool)}</strong></div>
+        <div class="kv"><span>Settled</span><strong class="pos">${money(settledSum)}</strong></div>
+        <div class="kv big"><span>Cash remaining</span><span class="${remainingCash ? "c-warn" : "c-ok"}">${money(remainingCash)}</span></div>
+        <div class="bar ${remainingCash ? "" : "ok"}"><i style="width:${calc.prizePool ? (settledSum / calc.prizePool) * 100 : 0}%"></i></div>
+        ${anySettled ? `<div class="sub">Rounding is locked once a payout is settled. Use Reset Status to change it.</div>` : ""}
       `;
 
       document.getElementById("payoutsTableWrap").innerHTML = `
@@ -1511,11 +1732,11 @@
               return `
                 <tr>
                   <td>${escapeHtml(m.name)}</td>
-                  <td>Rs. ${base}</td>
-                  <td class="pos">Rs. ${preview[idx]}${deltaLabel}</td>
+                  <td>${money(base)}</td>
+                  <td class="pos">${money(preview[idx])}${deltaLabel}</td>
                   <td>
                     <button type="button" class="sm ${m.settled ? "win" : ""}" onclick="toggleMemberSettled('${bout.id}', ${idx})">
-                      ${m.settled ? "Settled" : "Not Settled"}
+                      ${m.settled ? "Settled" : "Pending"}
                     </button>
                   </td>
                 </tr>
@@ -1527,29 +1748,30 @@
     }
 
     function renderAll() {
-      const dk = getSelectedBoutDate();
-      const visible = bouts.filter((b) => getBoutDateKey(b) === dk);
-
-      const won = visible.filter((b) => b.status === "WIN").length;
-      const lost = visible.filter((b) => b.status === "LOSS").length;
-
-      let dayTotal = 0, prizeWon = 0, losses = 0;
+      const visible = bouts.filter((b) => getBoutDateKey(b) === homeDate);
+      let dayTotal = 0, prizeWon = 0, losses = 0, won = 0;
       visible.forEach((b) => {
         const calc = computePoolBreakdown(b);
         dayTotal += calc.total;
-        if (b.status === "WIN") prizeWon += calc.prizePool;
+        if (b.status === "WIN") { won += 1; prizeWon += calc.prizePool; }
         else losses += calc.total;
       });
 
       document.getElementById("statTotal").textContent = String(visible.length);
       document.getElementById("statWon").textContent = String(won);
-      document.getElementById("statLost").textContent = String(lost);
-
-      document.getElementById("sumTotal").textContent = `Rs. ${dayTotal}`;
-      document.getElementById("sumPrize").textContent = `Rs. ${prizeWon}`;
-      document.getElementById("sumLoss").textContent = `Rs. ${losses}`;
+      document.getElementById("statLost").textContent = String(visible.length - won);
+      document.getElementById("sumTotal").textContent = money(dayTotal);
+      document.getElementById("sumPrize").textContent = money(prizeWon);
+      document.getElementById("sumLoss").textContent = money(losses);
 
       document.getElementById("boutHistory").innerHTML = renderBoutCardsHtml(visible);
+      document.getElementById("homeCopyBtn").classList.toggle("hidden", !visible.length);
+
+      const done = completedDates.includes(homeDate);
+      const inStep2 = !document.getElementById("step2").classList.contains("hidden");
+      document.getElementById("dateDoneBanner").classList.toggle("hidden", !done);
+      document.getElementById("completeDayBtn").disabled = done;
+      document.getElementById("step1").classList.toggle("hidden", done || inStep2);
     }
 
     function exportReceiptImage(bout) {
@@ -1557,7 +1779,7 @@
       const isWin = bout.status === "WIN";
       const canvas = document.createElement("canvas");
       canvas.width = 900;
-      canvas.height = 1140;
+      canvas.height = 800 + Math.max(1, (bout.members || []).length) * 46;
       const ctx = canvas.getContext("2d");
 
       ctx.fillStyle = "#111413";
@@ -1572,15 +1794,15 @@
 
       ctx.fillStyle = "#a6aba7";
       ctx.font = "23px sans-serif";
-      ctx.fillText(`${getBoutDateKey(bout)} | ${bout.rangu || "-"} | ${bout.status || "WIN"} | ${formatTime(bout.settledAt)}`, 72, 158);
+      ctx.fillText(`${fmtDate(getBoutDateKey(bout))} | ${bout.rangu || "-"} | ${bout.status || "WIN"} | ${formatTime(bout.settledAt)}`, 72, 158);
 
       const rows = [
-        ["Pandem Total", `Rs. ${calc.total}`],
-        ["Bari Declared Base", `Rs. ${calc.base}${calc.declared > 0 ? " (Custom)" : " (Same as Total)"}`],
-        ["Bari Cut", `Rs. ${calc.bariCut}`],
-        ["Katti Cut", `Rs. ${calc.kattiCut}`],
-        ["Total Deductions", `Rs. ${calc.totalDeductions}`],
-        ["Prize Pool", `Rs. ${isWin ? calc.prizePool : 0}`]
+        ["Pandem Total", `${money(calc.total)}`],
+        ["Bari Declared Base", `${money(calc.base)}${calc.declared > 0 ? " (Custom)" : " (Same as Total)"}`],
+        ["Bari Cut", `${money(calc.bariCut)}`],
+        ["Katti Cut", `${money(calc.kattiCut)}`],
+        ["Total Deductions", `${money(calc.totalDeductions)}`],
+        ["Prize Pool", `${money(isWin ? calc.prizePool : 0)}`]
       ];
 
       let y = 240;
@@ -1600,12 +1822,18 @@
       y += 50;
 
       ctx.font = "25px sans-serif";
+      ctx.fillStyle = "#a6aba7";
+      ctx.textAlign = "right";
+      ctx.fillText("Stake", 610, y - 50);
+      ctx.fillText("Payout", 828, y - 50);
       for (const m of (bout.members || [])) {
-        const line = `${m.name || "Member"} — Stake: ${m.stake || 0} → ${isWin ? (m.payout ?? 0) : 0}`;
         ctx.fillStyle = isWin ? "#4ea874" : "#cf665b";
-        ctx.fillText(line.slice(0, 56), 72, y);
+        ctx.textAlign = "left";
+        ctx.fillText(String(m.name || "Member"), 72, y, 340);
+        ctx.textAlign = "right";
+        ctx.fillText(money(m.stake), 610, y);
+        ctx.fillText(money(isWin ? m.payout : 0), 828, y);
         y += 46;
-        if (y > canvas.height - 90) break;
       }
 
       const dataUrl = canvas.toDataURL("image/png");
@@ -1614,12 +1842,9 @@
       openModal("receiptModal");
     }
 
-    const todayKey = toLocalDateKey(Date.now());
-    document.getElementById("dateFilter").value = todayKey;
-    syncDateDoneBanner(todayKey);
     resetSetup();
     renderSavedBouts();
-    renderAll();
+    setHomeDate(homeDate);
   </script>
 </body>
 </html>
