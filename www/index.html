@@ -380,6 +380,9 @@
     .tot-row > div:first-child span:last-child { white-space: nowrap; }
     .tot-row > div:last-child { font-size: 12px; color: var(--muted); }
     .tot-row > div:last-child b { color: var(--text); font-size: 13px; margin-left: 4px; }
+    .led-net { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+    .led-name > span:first-child { overflow-wrap: anywhere; min-width: 0; padding-right: 10px; }
+    .detail-kv.net { font-size: 17px; font-weight: 700; border-bottom: none; padding-top: 11px; }
     @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
   </style>
 </head>
@@ -1052,13 +1055,23 @@
       return Array.from(map.values()).sort((a, b) => b.won - a.won);
     }
 
+    // Winners also get their stake back, so net = payouts won - stakes lost.
+    function netResult(won, lost) {
+      const net = won - lost;
+      return net > 0 ? { label: "Net Profit", text: `+${money(net)}`, cls: "pos" }
+        : net < 0 ? { label: "Net Loss", text: `−${money(-net)}`, cls: "neg" }
+        : { label: "Net Result", text: money(0), cls: "" };
+    }
+
     function openAllMembersModal() {
       const rows = computeMemberLedger();
       document.getElementById("memberLedgerBody").innerHTML = !rows.length
         ? `<div class="empty">No members recorded yet.</div>`
-        : rows.map((r) => `
+        : rows.map((r) => {
+          const net = netResult(r.won, r.lost);
+          return `
           <div class="led" data-name="${escapeHtml(r.name)}" onclick="showMemberDetail(this.dataset.name)">
-            <div class="led-name"><span>${escapeHtml(r.name)}</span>${icon("next")}</div>
+            <div class="led-name"><span>${escapeHtml(r.name)}</span><span class="led-net">${r.invested ? `<span class="${net.cls}" aria-label="${net.label} ${net.text}">${net.text}</span>` : ""}${icon("next")}</span></div>
             <div class="led-grid">
               <div>Invested<b>${money(r.invested)}</b></div>
               <div>Won<b class="pos">${money(r.won)}</b></div>
@@ -1066,7 +1079,8 @@
               <div>Total Loss<b class="neg">${money(r.lost)}</b></div>
             </div>
           </div>
-        `).join("");
+        `;
+        }).join("");
       openModal("allMembersModal");
     }
 
@@ -1097,6 +1111,7 @@
         });
       });
 
+      const net = netResult(won, lost);
       document.getElementById("memberLedgerBody").innerHTML = `
         <div id="memberDetailView" style="margin-bottom:10px;">
           <button type="button" class="sm" onclick="openAllMembersModal()">Back to All Members</button>
@@ -1107,6 +1122,7 @@
         <div class="detail-kv"><span>Total Prize / Payout Won</span><strong class="pos">${money(won)}</strong></div>
         <div class="detail-kv"><span>Bari &amp; Katti Deductions</span><strong>${money(deductions)}</strong></div>
         <div class="detail-kv"><span>Total Loss</span><strong class="neg">${money(lost)}</strong></div>
+        <div class="detail-kv net"><span>${net.label}</span><span class="${net.cls}">${net.text}</span></div>
       `;
     }
 
