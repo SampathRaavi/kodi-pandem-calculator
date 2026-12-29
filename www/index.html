@@ -362,6 +362,24 @@
     #step2 .row button, #payoutsModal .row button { padding-left: 4px; padding-right: 4px; white-space: nowrap; }
     .cycle-banner button { white-space: nowrap; flex: none; }
     #payoutBoutSelect { font-size: 14px; }
+    /* Total / Bari Base / Prize Pool share the same columns as Member / Stake / Payout */
+    .bout-item .bout-meta { grid-template-columns: 36% 32% 32%; gap: 0; }
+    .bout-item .bout-meta > div:nth-child(n+2) { text-align: right; }
+    .mt { table-layout: fixed; }
+    .mt th:nth-child(1) { width: 36%; } .mt th:nth-child(2), .mt th:nth-child(3) { width: 32%; }
+    .mt th:nth-child(n+2), .mt td:nth-child(n+2) { padding-left: 0; }
+    .bout-item .icon-btn { margin: -6px -10px -6px -4px; }
+    .date-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 18px 0 8px; font-weight: 700; font-size: 15px; }
+    .date-head .sub { font-weight: 400; }
+    .tot { background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px; padding: 4px 12px; }
+    .tot-row { padding: 9px 0; border-bottom: 1px solid var(--border); }
+    .tot-row:last-child { border-bottom: none; }
+    .tot-row > div { display: flex; justify-content: space-between; gap: 10px; }
+    .tot-row > div:first-child { font-size: 14px; font-weight: 700; margin-bottom: 3px; }
+    .tot-row > div:first-child span:first-child { overflow-wrap: anywhere; min-width: 0; }
+    .tot-row > div:first-child span:last-child { white-space: nowrap; }
+    .tot-row > div:last-child { font-size: 12px; color: var(--muted); }
+    .tot-row > div:last-child b { color: var(--text); font-size: 13px; margin-left: 4px; }
     @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
   </style>
 </head>
@@ -536,15 +554,16 @@
       </div>
 
       <div class="summary-strip">
-        <div><div class="lbl">Day Total</div><div class="val" id="resSumTotal">₹0</div></div>
+        <div><div class="lbl" id="resSumTotalLbl">Day Total</div><div class="val" id="resSumTotal">₹0</div></div>
         <div><div class="lbl">Prize Won</div><div class="val win" id="resSumPrize">₹0</div></div>
         <div><div class="lbl">Losses</div><div class="val loss" id="resSumLoss">₹0</div></div>
       </div>
 
       <div class="row" id="resCopyRow" style="margin-bottom:12px;">
-        <button type="button" class="sm" onclick="copySelectedDateSummary()">Copy Date Summary</button>
+        <button type="button" class="sm" id="resCopyBtn" onclick="copySelectedDateSummary()">Copy Date Summary</button>
       </div>
 
+      <div id="resMemberTotals"></div>
       <div id="resultsBoutList"></div>
     </div>
   </div>
@@ -661,6 +680,8 @@
     const MEMBERS_KEY = "kodi_pandem_members_v1";
     const SAVED_BOUTS_KEY = "kodi_pandem_saved_bouts_v1";
     const COMPLETED_DAYS_KEY = "kodi_pandem_completed_days_v1"; // older builds
+    const SETUP_FIELDS = ["kodiRangu", "pandemTotal", "bariDeclared", "bariMode", "bariVal", "kattiMode", "kattiVal"];
+    const DRAFT_KEY = "kodi_pandem_draft_v1"; // half-entered bout
     const COMPLETED_DATES_KEY = "kodi_pandem_completed_dates_v1";
 
     let bouts = loadJson(BOUTS_KEY, []);
@@ -674,6 +695,8 @@
     let homeDate = toLocalDateKey(Date.now());
     let askResolve = null;
     let toastTimer = null;
+    let autosaveReady = false;
+    let lastBackAt = 0;
 
     function loadJson(key, fallback) {
       try {
@@ -960,6 +983,39 @@
       return { total, declared, base, bariCut, kattiCut, totalDeductions, prizePool };
     }
 
+    // Stake, payout and unpaid amount per member across every recorded bout.
+    function computeMemberTotals() {
+      const map = new Map();
+      bouts.forEach((b) => (b.members || []).forEach((m) => {
+        const name = String(m.name || "Member").trim();
+        const key = name.toLowerCase();
+        if (key === "self") return;
+        if (!map.has(key)) map.set(key, { name, stake: 0, payout: 0, pending: 0 });
+        const t = map.get(key);
+        t.stake += Number(m.stake) || 0;
+        if (b.status === "WIN") {
+          const payout = Number(m.payout) || 0;
+          t.payout += payout;
+          if (!m.settled) t.pending += payout;
+        }
+      }));
+      return Array.from(map.values()).sort((a, b) => b.pending - a.pending || a.name.localeCompare(b.name));
+    }
+
+    function memberTotalsHtml() {
+      const rows = computeMemberTotals();
+      if (!rows.length) return "";
+      const pending = rows.reduce((sum, r) => sum + r.pending, 0);
+      return `
+        <div class="date-head"><span>Member Totals</span><span class="sub">${pending ? `${money(pending)} pending` : "Nothing pending"}</span></div>
+        <div class="tot">${rows.map((r) => `
+          <div class="tot-row">
+            <div><span>${escapeHtml(r.name)}</span><span class="${r.pending ? "c-warn" : r.payout ? "c-ok" : "sub"}">${r.pending ? `${money(r.pending)} pending` : r.payout ? "All settled" : "No payout"}</span></div>
+            <div><span>Stake<b>${money(r.stake)}</b></span><span>Payout<b>${money(r.payout)}</b></span></div>
+          </div>`).join("")}
+        </div>`;
+    }
+
     function computeMemberLedger() {
       const map = new Map();
       savedMembers.forEach((name) => {
@@ -1042,7 +1098,7 @@
       });
 
       document.getElementById("memberLedgerBody").innerHTML = `
-        <div style="margin-bottom:10px;">
+        <div id="memberDetailView" style="margin-bottom:10px;">
           <button type="button" class="sm" onclick="openAllMembersModal()">Back to All Members</button>
         </div>
         <h3 style="margin:0 0 10px;">${escapeHtml(memberName)}</h3>
@@ -1096,6 +1152,70 @@
       document.getElementById("homeStats").classList.toggle("hidden", n === 2);
       document.getElementById("completeDayBtn").classList.toggle("hidden", n === 2);
       document.getElementById("step1").classList.toggle("hidden", n !== 1 || completedDates.includes(homeDate));
+      autosaveDraft();
+    }
+
+    // Keeps the bout being entered on the phone, so closing the app does not lose it.
+    function autosaveDraft() {
+      if (!autosaveReady) return;
+      const step = document.getElementById("step2").classList.contains("hidden") ? 1 : 2;
+      const fields = {};
+      SETUP_FIELDS.forEach((id) => { fields[id] = document.getElementById(id).value; });
+      const saved = draft ? { ...draft, members: step === 2 ? collectRowsFromDom() : draft.members } : null;
+      try {
+        if (saved || fields.kodiRangu || fields.pandemTotal || fields.bariDeclared) {
+          localStorage.setItem(DRAFT_KEY, JSON.stringify({ step, homeDate, fields, draft: saved }));
+        } else {
+          localStorage.removeItem(DRAFT_KEY);
+        }
+      } catch {}
+    }
+
+    function restoreDraft() {
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(DRAFT_KEY)); } catch {}
+      if (saved && saved.fields && !(saved.draft && bouts.some((b) => b.id === saved.draft.id))) {
+        setHomeDate(saved.homeDate);
+        SETUP_FIELDS.forEach((id) => {
+          if (typeof saved.fields[id] === "string") document.getElementById(id).value = saved.fields[id];
+        });
+        updateSetupPreview();
+        draft = saved.draft || null;
+        if (saved.step === 2 && draft && !completedDates.includes(homeDate)) goStep2(draft);
+        toast("Unfinished bout restored");
+      }
+      autosaveReady = true;
+    }
+
+    // Phone Back button: close what is on top first, leave the app last.
+    function handleBack() {
+      if (askResolve) { answerAsk(false); return; }
+      const menu = document.querySelector(".picker-menu.open");
+      if (menu) { menu.classList.remove("open"); return; }
+      const open = document.querySelectorAll(".modal-backdrop.open");
+      if (open.length) {
+        const top = open[open.length - 1];
+        if (top.id === "allMembersModal" && document.getElementById("memberDetailView")) openAllMembersModal();
+        else closeModal(top.id);
+        return;
+      }
+      if (!document.getElementById("step2").classList.contains("hidden")) {
+        editStep1KeepDraft();
+        return;
+      }
+      if (Date.now() - lastBackAt < 2500) {
+        const app = getAppPlugin();
+        if (app) app.minimizeApp();
+        return;
+      }
+      lastBackAt = Date.now();
+      toast("Press Back again to leave the app");
+    }
+
+    // Present only when the @capacitor/app package is in the Android build.
+    function getAppPlugin() {
+      const cap = window.Capacitor;
+      return cap && cap.Plugins && cap.Plugins.App ? cap.Plugins.App : null;
     }
 
     function resetSetup() {
@@ -1112,6 +1232,7 @@
     function clearSetup() {
       draft = null;
       resetSetup();
+      autosaveDraft();
     }
 
     function readSetup() {
@@ -1226,6 +1347,7 @@
       document.getElementById("settleHint").textContent = blocker || "Ready to settle";
       document.getElementById("settleWinBtn").disabled = !!blocker;
       document.getElementById("settleLossBtn").disabled = !!blocker;
+      autosaveDraft();
     }
 
     function fillRemainingStake() {
@@ -1485,11 +1607,19 @@
       copySummaryForDate(homeDate);
     }
 
+    function getBoutsForDate(dk) {
+      if (dk !== "ALL") return bouts.filter((b) => getBoutDateKey(b) === dk);
+      return [...bouts].sort((a, b) => getBoutDateKey(b).localeCompare(getBoutDateKey(a)));
+    }
+
     function copySummaryForDate(dk) {
-      const list = bouts.filter((b) => getBoutDateKey(b) === dk);
+      const list = getBoutsForDate(dk);
       if (!list.length) { toast("No bouts for this date."); return; }
-      const header = `*${fmtDate(dk)} Summary (${list.length} ${list.length === 1 ? "bout" : "bouts"})*\n\n`;
-      copyTextToClipboard(header + list.map((b) => buildBoutSummaryText(b)).join("\n\n---\n\n"), "Summary copied");
+      const header = `*${dk === "ALL" ? "All Dates" : fmtDate(dk)} Summary (${list.length} ${list.length === 1 ? "bout" : "bouts"})*\n\n`;
+      const totals = dk === "ALL"
+        ? `*Member Totals*\n${computeMemberTotals().map((t) => `- ${t.name}: Stake ${money(t.stake)} | Payout ${money(t.payout)} | Pending ${money(t.pending)}`).join("\n")}\n\n---\n\n`
+        : "";
+      copyTextToClipboard(header + totals + list.map((b) => buildBoutSummaryText(b)).join("\n\n---\n\n"), "Summary copied");
     }
 
     function getRecordedDates() {
@@ -1499,10 +1629,9 @@
 
     function openResultsModal() {
       const dates = getRecordedDates();
-      const initial = activeResultsDate && dates.includes(activeResultsDate)
+      const initial = activeResultsDate === "ALL" || dates.includes(activeResultsDate)
         ? activeResultsDate
         : (dates[0] || toLocalDateKey(Date.now()));
-      document.getElementById("resultsDatePicker").value = initial;
       renderResultsChips();
       renderResultsForDate(initial);
       openModal("resultsModal");
@@ -1515,7 +1644,8 @@
         wrap.innerHTML = `<div class="sub">No recorded dates yet.</div>`;
         return;
       }
-      wrap.innerHTML = dates.map((dk) => {
+      const allBtn = `<button type="button" class="sm ${activeResultsDate === "ALL" ? "on" : ""}" onclick="selectResultsDate('ALL')">All Dates (${bouts.length})</button>`;
+      wrap.innerHTML = allBtn + dates.map((dk) => {
         const count = bouts.filter((b) => getBoutDateKey(b) === dk).length;
         const done = completedDates.includes(dk) ? " ✓" : "";
         return `<button type="button" class="sm ${dk === activeResultsDate ? "on" : ""}" onclick="selectResultsDate('${dk}')">${fmtDate(dk)}${done} (${count})</button>`;
@@ -1523,7 +1653,6 @@
     }
 
     function selectResultsDate(dk) {
-      document.getElementById("resultsDatePicker").value = dk;
       renderResultsForDate(dk);
     }
 
@@ -1563,10 +1692,13 @@
 
     function renderResultsForDate(dk) {
       activeResultsDate = dk || toLocalDateKey(Date.now());
-      document.getElementById("resultsDatePicker").value = activeResultsDate;
-      document.getElementById("resultsDateText").textContent = fmtDate(activeResultsDate);
+      const isAll = activeResultsDate === "ALL";
+      document.getElementById("resultsDatePicker").value = isAll ? "" : activeResultsDate;
+      document.getElementById("resultsDateText").textContent = isAll ? "All dates" : fmtDate(activeResultsDate);
+      document.getElementById("resSumTotalLbl").textContent = isAll ? "Total" : "Day Total";
+      document.getElementById("resCopyBtn").textContent = isAll ? "Copy All Dates Summary" : "Copy Date Summary";
       renderResultsChips();
-      const dayBouts = bouts.filter((b) => getBoutDateKey(b) === activeResultsDate);
+      const dayBouts = getBoutsForDate(activeResultsDate);
 
       const won = dayBouts.filter((b) => b.status === "WIN").length;
       const lost = dayBouts.filter((b) => b.status === "LOSS").length;
@@ -1584,7 +1716,14 @@
       document.getElementById("resSumTotal").textContent = `${money(total)}`;
       document.getElementById("resSumPrize").textContent = `${money(prize)}`;
       document.getElementById("resSumLoss").textContent = `${money(loss)}`;
-      document.getElementById("resultsBoutList").innerHTML = renderBoutCardsHtml(dayBouts);
+      document.getElementById("resMemberTotals").innerHTML = isAll ? memberTotalsHtml() : "";
+      document.getElementById("resultsBoutList").innerHTML = isAll && dayBouts.length
+        ? getRecordedDates().map((dk) => {
+            const list = getBoutsForDate(dk);
+            const wins = list.filter((b) => b.status === "WIN").length;
+            return `<div class="date-head"><span>${fmtDate(dk)}</span><span class="sub">${wins} won, ${list.length - wins} lost</span></div>${renderBoutCardsHtml(list)}`;
+          }).join("")
+        : renderBoutCardsHtml(dayBouts);
       document.getElementById("resCopyRow").classList.toggle("hidden", !dayBouts.length);
     }
 
@@ -1845,6 +1984,11 @@
     resetSetup();
     renderSavedBouts();
     setHomeDate(homeDate);
+    restoreDraft();
+    ["input", "change"].forEach((ev) => document.querySelector(".app").addEventListener(ev, autosaveDraft));
+    document.addEventListener("visibilitychange", autosaveDraft);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") handleBack(); });
+    if (getAppPlugin()) getAppPlugin().addListener("backButton", handleBack);
   </script>
 </body>
 </html>
