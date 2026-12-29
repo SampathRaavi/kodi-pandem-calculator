@@ -383,6 +383,17 @@
     .led-net { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
     .led-name > span:first-child { overflow-wrap: anywhere; min-width: 0; padding-right: 10px; }
     .detail-kv.net { font-size: 17px; font-weight: 700; border-bottom: none; padding-top: 11px; }
+    .pay-main td { border-bottom: none; padding-bottom: 2px; }
+    .pay-hand td { padding-top: 0; padding-bottom: 12px; }
+    .pay-hand b { font-size: 15px; }
+    .hist { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+    .hist > div:first-child { min-width: 0; overflow-wrap: anywhere; font-size: 14px; font-weight: 600; }
+    .hist .sub { font-weight: 400; margin-top: 2px; }
+    .hist-net { text-align: right; white-space: nowrap; font-weight: 700; font-size: 14px; }
+    #payoutsTableWrap th, #payoutsTableWrap td { padding-left: 3px; padding-right: 3px; }
+    #payoutsTableWrap .pay-main td { font-size: 12.5px; }
+    #payoutsTableWrap td:first-child { overflow-wrap: anywhere; }
+    #payoutsTableWrap button { padding-left: 7px; padding-right: 7px; }
     @media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
   </style>
 </head>
@@ -398,7 +409,7 @@
       <h1>Pandem Distribution Calculator</h1>
       <div class="nav-bar">
         <button type="button" class="sm" onclick="openAddMembersModal()">+ Members</button>
-        <button type="button" class="sm" onclick="openAllMembersModal()">All Members</button>
+        <button type="button" class="sm" onclick="ledgerDate = 'ALL'; openAllMembersModal()">All Members</button>
         <button type="button" class="sm" onclick="openPayoutsModal()">Payouts</button>
         <button type="button" class="sm" onclick="openResultsModal()">Results</button>
       </div>
@@ -494,6 +505,7 @@
       <h2 style="margin:0 0 10px;font-size:17px;">2. Members &amp; Stakes</h2>
 
       <div id="step2StakeBanner" class="stake-banner"></div>
+      <button type="button" id="lastMembersBtn" class="hidden" style="width:100%;margin-bottom:10px;" onclick="useLastMembers()"></button>
       <div id="membersList"></div>
 
       <div class="row" style="margin-bottom:12px;">
@@ -613,6 +625,10 @@
         <strong>All Members Ledger</strong>
         <button type="button" class="sm" onclick="closeModal('allMembersModal')">Close</button>
       </div>
+      <div class="field" id="ledgerDateRow">
+        <label for="ledgerDateSelect">Show</label>
+        <select id="ledgerDateSelect" onchange="onLedgerDateChange()"></select>
+      </div>
       <div id="memberLedgerBody"></div>
       <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
       <div class="sub" style="margin-bottom:8px;">Offline JSON Backup / Restore</div>
@@ -700,6 +716,8 @@
     let toastTimer = null;
     let autosaveReady = false;
     let lastBackAt = 0;
+    let ledgerDate = "ALL";
+    let ledgerMember = "";
 
     function loadJson(key, fallback) {
       try {
@@ -1010,10 +1028,10 @@
       if (!rows.length) return "";
       const pending = rows.reduce((sum, r) => sum + r.pending, 0);
       return `
-        <div class="date-head"><span>Member Totals</span><span class="sub">${pending ? `${money(pending)} pending` : "Nothing pending"}</span></div>
+        <div class="date-head"><span>Member Totals</span><span class="sub">${pending ? `${money(pending)} prize pending` : "Nothing pending"}</span></div>
         <div class="tot">${rows.map((r) => `
           <div class="tot-row">
-            <div><span>${escapeHtml(r.name)}</span><span class="${r.pending ? "c-warn" : r.payout ? "c-ok" : "sub"}">${r.pending ? `${money(r.pending)} pending` : r.payout ? "All settled" : "No payout"}</span></div>
+            <div><span>${escapeHtml(r.name)}</span><span class="${r.pending ? "c-warn" : r.payout ? "c-ok" : "sub"}">${r.pending ? `${money(r.pending)} prize pending` : r.payout ? "All settled" : "No payout"}</span></div>
             <div><span>Stake<b>${money(r.stake)}</b></span><span>Payout<b>${money(r.payout)}</b></span></div>
           </div>`).join("")}
         </div>`;
@@ -1021,12 +1039,12 @@
 
     function computeMemberLedger() {
       const map = new Map();
-      savedMembers.forEach((name) => {
+      if (ledgerDate === "ALL") savedMembers.forEach((name) => {
         const key = name.toLowerCase();
         map.set(key, { name, invested: 0, won: 0, deductions: 0, lost: 0 });
       });
 
-      bouts.forEach((b) => {
+      getBoutsForDate(ledgerDate).forEach((b) => {
         const calc = computePoolBreakdown(b);
         const members = (b.members || []).filter((m) => String(m.name || "").trim().toLowerCase() !== "self");
         const totalStake = members.reduce((sum, m) => sum + (Number(m.stake) || 0), 0);
@@ -1063,7 +1081,29 @@
         : { label: "Net Result", text: money(0), cls: "" };
     }
 
+    function renderLedgerDates() {
+      const dates = getRecordedDates();
+      if (!dates.includes(ledgerDate)) ledgerDate = "ALL";
+      const sel = document.getElementById("ledgerDateSelect");
+      sel.innerHTML = `<option value="ALL">All dates</option>` + dates.map((dk) => `<option value="${dk}">${fmtDate(dk)}</option>`).join("");
+      sel.value = ledgerDate;
+      document.getElementById("ledgerDateRow").classList.toggle("hidden", !dates.length);
+    }
+
+    function onLedgerDateChange() {
+      ledgerDate = document.getElementById("ledgerDateSelect").value;
+      refreshLedger();
+    }
+
+    function refreshLedger() {
+      if (!document.getElementById("allMembersModal").classList.contains("open")) return;
+      if (ledgerMember) showMemberDetail(ledgerMember);
+      else openAllMembersModal();
+    }
+
     function openAllMembersModal() {
+      ledgerMember = "";
+      renderLedgerDates();
       const rows = computeMemberLedger();
       document.getElementById("memberLedgerBody").innerHTML = !rows.length
         ? `<div class="empty">No members recorded yet.</div>`
@@ -1085,10 +1125,13 @@
     }
 
     function showMemberDetail(memberName) {
-      const target = memberName.toLowerCase();
+      ledgerMember = memberName;
+      renderLedgerDates();
+      const target = memberName.trim().toLowerCase();
+      const history = [];
       let invested = 0, won = 0, deductions = 0, lost = 0, count = 0;
 
-      bouts.forEach((b) => {
+      getBoutsForDate(ledgerDate).forEach((b) => {
         const calc = computePoolBreakdown(b);
         const members = (b.members || []).filter((m) => String(m.name || "").trim().toLowerCase() !== "self");
         const totalStake = members.reduce((sum, m) => sum + (Number(m.stake) || 0), 0);
@@ -1099,6 +1142,7 @@
             const stake = Number(m.stake) || 0;
             const payout = Number(m.payout) || 0;
             invested += stake;
+            history.push({ b, stake, payout: b.status === "WIN" ? payout : 0 });
 
             if (b.status === "WIN") {
               won += payout;
@@ -1123,6 +1167,16 @@
         <div class="detail-kv"><span>Bari &amp; Katti Deductions</span><strong>${money(deductions)}</strong></div>
         <div class="detail-kv"><span>Total Loss</span><strong class="neg">${money(lost)}</strong></div>
         <div class="detail-kv net"><span>${net.label}</span><span class="${net.cls}">${net.text}</span></div>
+        ${history.length ? `<div class="date-head"><span>Bout History</span><span class="sub">Tap a bout for details</span></div>` : `<div class="empty">No bouts on this date.</div>`}
+        ${history.map((h) => {
+          const isWin = h.b.status === "WIN";
+          const res = isWin ? netResult(h.payout, 0) : netResult(0, h.stake);
+          return `
+            <div class="hist" onclick="openBoutDetail('${h.b.id}')">
+              <div>${escapeHtml(h.b.rangu || "No Rangu")}<div class="sub">${fmtDate(getBoutDateKey(h.b))}, ${formatTime(h.b.settledAt)}</div></div>
+              <div class="hist-net"><span class="${res.cls}">${res.text}</span><div class="sub">${h.b.status} • Stake ${money(h.stake)}</div></div>
+            </div>`;
+        }).join("")}
       `;
     }
 
@@ -1316,6 +1370,18 @@
       updateStep2Banner();
     }
 
+    function getLastBout() {
+      return bouts.reduce((last, b) => (!last || (b.settledAt || 0) > (last.settledAt || 0) ? b : last), null);
+    }
+
+    function useLastMembers() {
+      const last = getLastBout();
+      if (!last || !draft) return;
+      document.getElementById("membersList").innerHTML = "";
+      (last.members || []).forEach((m) => addMemberRow(m.name, m.stake ? String(m.stake) : ""));
+      toast("Names and stakes copied from the last bout");
+    }
+
     // Completely blank rows are ignored.
     function collectRowsFromDom() {
       return Array.from(document.querySelectorAll("#membersList .member-row"))
@@ -1359,6 +1425,11 @@
         <div class="bar ${cls}"><i style="width:${pct}%"></i></div>
         <div class="sub">${money(allocated)} of ${money(draft.pandemTotal)} allocated</div>
       `;
+      const last = getLastBout();
+      const lastBtn = document.getElementById("lastMembersBtn");
+      const canCopy = !rows.length && last && (last.members || []).length > 0;
+      lastBtn.classList.toggle("hidden", !canCopy);
+      if (canCopy) lastBtn.textContent = `Same members as last bout (${last.members.length})`;
       const blocker = getSettleBlocker(rows);
       document.getElementById("settleHint").textContent = blocker || "Ready to settle";
       document.getElementById("settleWinBtn").disabled = !!blocker;
@@ -1564,6 +1635,7 @@
       saveBouts();
       closeModal("boutDetailModal");
       renderAll();
+      refreshLedger();
       if (document.getElementById("resultsModal").classList.contains("open")) {
         renderResultsChips();
         renderResultsForDate(activeResultsDate || toLocalDateKey(Date.now()));
@@ -1588,6 +1660,7 @@
       lastDeleted = null;
       document.getElementById("undoToast").classList.remove("open");
       renderAll();
+      refreshLedger();
       if (document.getElementById("resultsModal").classList.contains("open")) {
         renderResultsChips();
         renderResultsForDate(activeResultsDate || toLocalDateKey(Date.now()));
@@ -1633,7 +1706,7 @@
       if (!list.length) { toast("No bouts for this date."); return; }
       const header = `*${dk === "ALL" ? "All Dates" : fmtDate(dk)} Summary (${list.length} ${list.length === 1 ? "bout" : "bouts"})*\n\n`;
       const totals = dk === "ALL"
-        ? `*Member Totals*\n${computeMemberTotals().map((t) => `- ${t.name}: Stake ${money(t.stake)} | Payout ${money(t.payout)} | Pending ${money(t.pending)}`).join("\n")}\n\n---\n\n`
+        ? `*Member Totals*\n${computeMemberTotals().map((t) => `- ${t.name}: Stake ${money(t.stake)} | Payout ${money(t.payout)} | Prize pending ${money(t.pending)}`).join("\n")}\n\n---\n\n`
         : "";
       copyTextToClipboard(header + totals + list.map((b) => buildBoutSummaryText(b)).join("\n\n---\n\n"), "Summary copied");
     }
@@ -1863,14 +1936,20 @@
       const anySettled = members.some((m) => m.settled);
       document.getElementById("payoutRoundStep").disabled = anySettled;
 
-      const settledSum = members.reduce((sum, m, idx) => sum + (m.settled ? preview[idx] : 0), 0);
-      const remainingCash = Math.max(0, calc.prizePool - settledSum);
+      // The distributor returns each stake (pile 1) together with the prize share (pile 2).
+      const handOver = members.map((m, idx) => (Number(m.stake) || 0) + preview[idx]);
+      const stakeTotal = members.reduce((sum, m) => sum + (Number(m.stake) || 0), 0);
+      const cashTotal = handOver.reduce((x, y) => x + y, 0);
+      const settledSum = members.reduce((sum, m, idx) => sum + (m.settled ? handOver[idx] : 0), 0);
+      const remainingCash = Math.max(0, cashTotal - settledSum);
 
       document.getElementById("payoutSummary").innerHTML = `
+        <div class="kv"><span>Stakes to return</span><strong>${money(stakeTotal)}</strong></div>
         <div class="kv"><span>Prize Pool</span><strong>${money(calc.prizePool)}</strong></div>
+        <div class="kv"><span>Total to hand over</span><strong>${money(cashTotal)}</strong></div>
         <div class="kv"><span>Settled</span><strong class="pos">${money(settledSum)}</strong></div>
         <div class="kv big"><span>Cash remaining</span><span class="${remainingCash ? "c-warn" : "c-ok"}">${money(remainingCash)}</span></div>
-        <div class="bar ${remainingCash ? "" : "ok"}"><i style="width:${calc.prizePool ? (settledSum / calc.prizePool) * 100 : 0}%"></i></div>
+        <div class="bar ${remainingCash ? "" : "ok"}"><i style="width:${cashTotal ? (settledSum / cashTotal) * 100 : 0}%"></i></div>
         ${anySettled ? `<div class="sub">Rounding is locked once a payout is settled. Use Reset Status to change it.</div>` : ""}
       `;
 
@@ -1885,7 +1964,7 @@
               const delta = preview[idx] - base;
               const deltaLabel = delta === 0 ? "" : `<span class="delta-pill">(${delta > 0 ? "+" : ""}${delta})</span>`;
               return `
-                <tr>
+                <tr class="pay-main">
                   <td>${escapeHtml(m.name)}</td>
                   <td>${money(base)}</td>
                   <td class="pos">${money(preview[idx])}${deltaLabel}</td>
@@ -1895,6 +1974,7 @@
                     </button>
                   </td>
                 </tr>
+                <tr class="pay-hand"><td colspan="4">Hand over <b>${money(handOver[idx])}</b><div class="sub">${money(m.stake)} stake + ${money(preview[idx])} prize</div></td></tr>
               `;
             }).join("")}
           </tbody>
